@@ -1,5 +1,11 @@
 ollama serve
 ollama list
+ollama run qwen3:8b
+
+.\.venv\Scripts\Activate.ps1
+$env:LLM_MODEL = "qwen3:8b"
+python -m uvicorn rag_api:app --reload --host 0.0.0.0 --port 8100
+
 
 2) تشغيل Backend الخاص بـCRM
 cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\flutter\daleel\backend
