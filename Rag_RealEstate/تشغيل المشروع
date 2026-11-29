@@ -1,39 +1,18 @@
-تمام، بما إن المشروع متشغّل عندك قبل كده، **مش محتاج تنزّل موديل أو تثبّت الحزم من جديد**. افتح 3 نوافذ PowerShell، وشغّل الأوامر التالية — وسيب كل نافذة مفتوحة.
-
-### 1) شغّل Ollama
-
-افتح تطبيق **Ollama**. في نافذة PowerShell تأكد من اسم الموديل الموجود عندك:
-
-```powershell
+ollama serve
 ollama list
-ollama pull
-```
 
-ده بيعرض الموديلات الموجودة، **ما بينزّلش حاجة**. لو اسم موديلك مش `qwen3:4b`، عدّل قيمة `LLM_MODEL` في `ملف .env` لتطابق الاسم الظاهر عندك.
-
-### 2) نافذة PowerShell ثانية: Backend الـCRM
-
-```powershell
+2) تشغيل Backend الخاص بـCRM
 cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\flutter\daleel\backend
 .\.venv\Scripts\Activate.ps1
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
 
-### 3) نافذة PowerShell ثالثة: خدمة RAG
-
-```powershell
+3) تشغيل خدمة RAG
 cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\Rag_RealEstate
 .\.venv\Scripts\Activate.ps1
 python -m uvicorn rag_api:app --reload --host 0.0.0.0 --port 8100
-```
 
-ما تشغّلش `ollama pull` أو `pip install` أو `python -m src.ingest_data` الآن؛ دي خطوات إعداد أول مرة، وبيانات RAG موجودة عندك بالفعل.
 
-### 4) نافذة PowerShell رابعة: افتح التطبيق
 
-```powershell
 cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\flutter\daleel
+flutter pub get
 flutter run -d chrome
-```
-
-لو ظهر خطأ إن الاعتماديات ناقصة، ساعتها فقط شغّل `flutter pub get` من مجلد Flutter. عناوين الخدمات: Backend على `8000` وRAG على `8100`.

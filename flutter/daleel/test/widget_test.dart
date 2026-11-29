@@ -94,6 +94,25 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Featured properties'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final chatEditor = find.descendant(
+      of: find.byType(TextField),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(chatEditor).focusNode.hasFocus, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    expect(tester.widget<EditableText>(chatEditor).focusNode.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Human Handoff'), findsOneWidget);

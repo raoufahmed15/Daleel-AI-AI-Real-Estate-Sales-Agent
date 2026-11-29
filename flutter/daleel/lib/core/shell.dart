@@ -38,14 +38,22 @@ final _dests = <_Dest>[
   _Dest('nav_settings', Icons.settings_outlined, () => const SettingsScreen()),
 ];
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  Widget build(BuildContext context) {
     final index = ref.watch(navIndexProvider);
     final size = MediaQuery.of(context).size;
+    final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     final wide = size.width >= 800 && size.height >= 720;
-    final scaffoldKey = GlobalKey<ScaffoldState>();
     final body = Padding(
         padding: const EdgeInsets.all(16), child: _dests[index].builder());
     final banner = Material(
@@ -103,7 +111,7 @@ class AppShell extends ConsumerWidget {
       );
     }
     return Scaffold(
-      key: scaffoldKey,
+      key: _scaffoldKey,
       appBar: AppBar(
         title: Row(
           children: [
@@ -147,12 +155,12 @@ class AppShell extends ConsumerWidget {
         ),
       ),
       body: SafeArea(child: Column(children: [banner, Expanded(child: body)])),
-      bottomNavigationBar: size.height >= 600
+      bottomNavigationBar: size.height >= 600 && !keyboardVisible
           ? NavigationBar(
               selectedIndex: mobileSelected < 0 ? 4 : mobileSelected,
               onDestinationSelected: (selected) {
                 if (selected == 4) {
-                  scaffoldKey.currentState?.openDrawer();
+                  _scaffoldKey.currentState?.openDrawer();
                 } else {
                   select(mobileDestinations[selected]);
                 }
