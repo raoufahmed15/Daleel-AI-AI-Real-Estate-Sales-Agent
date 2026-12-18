@@ -376,6 +376,31 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
             ),
           ],
         ),
+        if (_messages.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final suggestion in const [
+                  'أفضل الوحدات المتاحة',
+                  'خطط السداد والتسليم',
+                  'وحدات ضمن ميزانيتي',
+                  'احجز معاينة',
+                ])
+                  ActionChip(
+                    label: Text(suggestion),
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            _messageController.text = suggestion;
+                            _sendMessage();
+                          },
+                  ),
+              ],
+            ),
+          ),
         Expanded(
           child: ListView.builder(
             controller: _scrollController,

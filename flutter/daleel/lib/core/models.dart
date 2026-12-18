@@ -199,3 +199,69 @@ class PageResult<T> {
   final List<T> items;
   final int total;
 }
+
+class CatalogProject {
+  CatalogProject.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as String,
+        code = json['code'] as String,
+        nameAr = json['name_ar'] as String,
+        developerAr = json['developer_ar'] as String,
+        cityAr = json['city_ar'] as String,
+        districtAr = json['district_ar'] as String,
+        market = json['market'] as String,
+        unitCount = (json['unit_count'] as num?)?.toInt() ?? 0,
+        landCount = (json['land_count'] as num?)?.toInt() ?? 0,
+        lat = (json['lat'] as num?)?.toDouble(),
+        lng = (json['lng'] as num?)?.toDouble(),
+        hasMasterplan = json['has_masterplan'] == 1 ||
+            json['has_masterplan'] == true,
+        hasLiveModel = json['has_live_model'] == 1 ||
+            json['has_live_model'] == true;
+
+  final String id, code, nameAr, developerAr, cityAr, districtAr, market;
+  final int unitCount, landCount;
+  final double? lat, lng;
+  final bool hasMasterplan, hasLiveModel;
+}
+
+class CatalogUnit {
+  CatalogUnit.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as String,
+        code = json['code'] as String,
+        unitTypeCode = json['unit_type_code'] as String,
+        unitTypeName = json['unit_type_name'] as String? ?? '',
+        phaseCode = json['phase_code'] as String? ?? '',
+        phaseName = json['phase_name'] as String? ?? '',
+        buildingCode = json['building_code'] as String? ?? '',
+        projectId = json['project_id'] as String,
+        projectCode = json['project_code'] as String? ?? '',
+        projectName = json['project_name'] as String? ?? '',
+        projectCity = json['project_city'] as String? ?? '',
+        projectDistrict = json['project_district'] as String? ?? '',
+        floor = (json['floor'] as num?)?.toInt(),
+        areaM2 = (json['area_m2'] as num?)?.toDouble(),
+        gardenM2 = (json['garden_m2'] as num?)?.toDouble(),
+        view = json['view'] as String? ?? '',
+        finishing = json['finishing'] as String? ?? '',
+        deliveryDate = json['delivery_date'] as String?,
+        status = json['status'] as String? ?? '',
+        bathrooms = (json['bathrooms'] as num?)?.toInt(),
+        priceEgp = (json['price_egp'] as num?)?.toInt(),
+        photoUri = json['photo_uri'] as String?,
+        landUse = json['land_use'] as String?,
+        buildRatioPct = (json['build_ratio_pct'] as num?)?.toInt(),
+        frontageM = (json['frontage_m'] as num?)?.toDouble(),
+        streetWidthM = (json['street_width_m'] as num?)?.toDouble(),
+        utilities = json['utilities'] as String?,
+        papers = json['papers'] as String?,
+        depositEgp = (json['deposit_egp'] as num?)?.toInt(),
+        minMonths = (json['min_months'] as num?)?.toInt(),
+        furnishing = json['furnishing'] as String?;
+
+  final String id, code, unitTypeCode, unitTypeName, phaseCode, phaseName,
+      buildingCode, projectId, projectCode, projectName, projectCity,
+      projectDistrict, view, finishing, status;
+  final String? deliveryDate, photoUri, landUse, utilities, papers, furnishing;
+  final int? floor, bathrooms, priceEgp, buildRatioPct, depositEgp, minMonths;
+  final double? areaM2, gardenM2, frontageM, streetWidthM;
+}

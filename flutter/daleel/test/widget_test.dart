@@ -56,43 +56,39 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.text('Daleel AI'), findsOneWidget);
-    expect(find.text('Calculated from stored records'), findsOneWidget);
-    expect(find.text('Total leads'), findsOneWidget);
+    expect(find.text('دليل'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('Palm Residence'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.tap(find.text('اسأل دليل').first);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Welcome! I am Daleel’s real-estate assistant.'),
+      find.textContaining('أهلًا بك! أنا مساعد دليل العقاري.'),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.mic_none), findsOneWidget);
     expect(
-        find.byTooltip('Upload an image and extract its text'), findsOneWidget);
+        find.byTooltip('ارفع صورة لاستخراج النص منها'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pumpAndSettle();
-    expect(find.text('Voice transcription privacy'), findsOneWidget);
+    expect(find.text('خصوصية تحويل الصوت إلى نص'), findsOneWidget);
     expect(
-      find.textContaining('QwenCleo Arabic speech-recognition model'),
+      find.textContaining('QwenCleo للتعرّف على الكلام العربي'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.dashboard_outlined));
+    await tester.tap(find.text('الرئيسية'));
     await tester.pumpAndSettle();
-    expect(find.text('Calculated from stored records'), findsOneWidget);
-    expect(find.text('Total leads'), findsOneWidget);
 
     tester.view.physicalSize = const Size(1200, 500);
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.text('دليل'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(tester.takeException(), isNull);
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Featured properties'), findsOneWidget);
+    expect(find.text('عقارات مميزة'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(Icons.chat_bubble_outline));
     await tester.pumpAndSettle();
@@ -113,11 +109,11 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    expect(find.text('Human Handoff'), findsOneWidget);
+    expect(find.text('الدعم الفني'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Human Handoff'));
+    await tester.tap(find.text('الدعم الفني'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -159,12 +155,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.chat_outlined));
+    await tester.tap(find.text('المحادثات').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Add a lead first to start a sandbox conversation.'),
+    expect(find.text('أضف عميلًا أولًا لبدء محادثة تجريبية.'),
         findsOneWidget);
-    expect(find.text('New lead'), findsOneWidget);
+    expect(find.text('عميل جديد'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-const _gold = Color(0xFFC99A62);
-const _cream = Color(0xFFF2E8DA);
-const _background = Color(0xFF0D0B09);
-const _surface = Color(0xFF171411);
-const _surfaceRaised = Color(0xFF211B16);
-const _outline = Color(0xFF514333);
+const _gold = Color(0xFFD4A26C);
+const _cream = Color(0xFFEDE6DA);
+const _background = Color(0xFF0A0908);
+const _surface = Color(0xFF14120F);
+const _surfaceRaised = Color(0xFF1A1714);
+const _outline = Color(0x1AEDE6DA);
 
 ThemeData buildTheme() {
   final scheme = ColorScheme(

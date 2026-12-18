@@ -106,6 +106,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             onSeeAll: () => ref.read(navIndexProvider.notifier).state = 3,
           ),
           const SizedBox(height: 28),
+          const _HowDaleelHelps(),
+          const SizedBox(height: 28),
           _DashboardMetrics(
             value: ref.watch(dashboardProvider),
             onRetry: () => ref.invalidate(dashboardProvider),
@@ -133,11 +135,12 @@ class _WelcomeCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.primary.withValues(alpha: .42)),
+        border: Border.all(color: colors.primary.withValues(alpha: .28)),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF282018), Color(0xFF15110D), Color(0xFF100E0C)],
+          colors: [Color(0xFF2A2117), Color(0xFF14120F), Color(0xFF0A0908)],
+          stops: [0, .52, 1],
         ),
       ),
       child: Column(
@@ -393,6 +396,100 @@ class _PropertyCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _HowDaleelHelps extends ConsumerWidget {
+  const _HowDaleelHelps();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = [
+      (
+        Icons.apartment_rounded,
+        'تصفح الوحدات',
+        'الأسعار الرسمية والصور والمساحات والفلاتر حسب السعر والنوع والتسليم.',
+        () => ref.read(navIndexProvider.notifier).state = 3,
+      ),
+      (
+        Icons.chat_bubble_outline,
+        'اسأل دليل في أي وقت',
+        'اسأل عن الأسعار وخطط السداد والتسليم، واحصل على إجابة من المصادر المعتمدة.',
+        () => ref.read(navIndexProvider.notifier).state = 0,
+      ),
+      (
+        Icons.calendar_month_outlined,
+        'احجز معاينتك أونلاين',
+        'اختر الوحدة والميعاد المناسب، وتمثيل الحجز داخل النظام التجريبي فقط.',
+        () => ref.read(navIndexProvider.notifier).state = 6,
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'من أول ما تدور لحد ما تعاين',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 900
+                ? 3
+                : constraints.maxWidth >= 560
+                    ? 2
+                    : 1;
+            return GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: columns,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: columns == 1 ? 3.2 : 1.55,
+              children: [
+                for (final item in items)
+                  Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: item.$4,
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(item.$1,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(height: 10),
+                            Text(
+                              item.$2,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: Text(
+                                item.$3,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      height: 1.5,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

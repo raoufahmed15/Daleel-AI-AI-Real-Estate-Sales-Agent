@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_client.dart';
+import 'models.dart';
 import 'repository.dart';
 
 const _backendUrlOverride = String.fromEnvironment('DALEEL_BACKEND_URL');
@@ -29,7 +30,7 @@ final ragApiProvider = Provider<ApiClient>((ref) => ApiClient(
     ));
 final repoProvider = Provider<Repository>(
     (ref) => Repository(ref.watch(apiProvider), ref.watch(ragApiProvider)));
-final localeProvider = StateProvider<Locale>((ref) => const Locale('en'));
+final localeProvider = StateProvider<Locale>((ref) => const Locale('ar'));
 final navIndexProvider = StateProvider<int>((ref) => 1);
 
 final dashboardProvider =
@@ -38,3 +39,10 @@ final integrationsProvider =
     FutureProvider.autoDispose((ref) => ref.watch(repoProvider).integrations());
 final settingsProvider =
     FutureProvider.autoDispose((ref) => ref.watch(repoProvider).settings());
+
+final catalogMarketProvider =
+    StateProvider<String>((ref) => 'sale');
+final catalogProjectsProvider =
+    FutureProvider.autoDispose.family<List<CatalogProject>, String>(
+        (ref, market) =>
+            ref.watch(repoProvider).catalogProjects(market: market));

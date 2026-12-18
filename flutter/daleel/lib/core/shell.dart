@@ -9,7 +9,8 @@ import '../features/handoffs/handoffs_screen.dart';
 import '../features/integrations/integrations_screen.dart';
 import '../features/leads/crm_screen.dart';
 import '../features/leads/leads_screen.dart';
-import '../features/properties/properties_screen.dart';
+import '../features/properties/catalog_screen.dart';
+import '../features/account/account_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'l10n.dart';
 import 'providers.dart';
@@ -26,7 +27,7 @@ final _dests = <_Dest>[
   _Dest(
       'nav_dashboard', Icons.dashboard_outlined, () => const DashboardScreen()),
   _Dest('nav_leads', Icons.people_outline, () => const LeadsScreen()),
-  _Dest('nav_properties', Icons.apartment, () => const PropertiesScreen()),
+  _Dest('nav_properties', Icons.apartment, () => const CatalogScreen()),
   _Dest('nav_conversation', Icons.chat_outlined,
       () => const ConversationScreen()),
   _Dest('nav_crm', Icons.account_tree_outlined, () => const CrmScreen()),
@@ -35,6 +36,7 @@ final _dests = <_Dest>[
   _Dest('nav_handoffs', Icons.support_agent, () => const HandoffsScreen()),
   _Dest('nav_integrations', Icons.extension_outlined,
       () => const IntegrationsScreen()),
+  _Dest('account', Icons.person_outline, () => const AccountScreen()),
   _Dest('nav_settings', Icons.settings_outlined, () => const SettingsScreen()),
 ];
 
@@ -56,17 +58,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final wide = size.width >= 800 && size.height >= 720;
     final body = Padding(
         padding: const EdgeInsets.all(16), child: _dests[index].builder());
-    final banner = Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Text(context.tr('demo_banner'),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-            textAlign: TextAlign.center),
-      ),
-    );
     void select(int i) => ref.read(navIndexProvider.notifier).state = i;
     const mobileDestinations = [1, 3, 2, 0];
     const mobileLabels = [
@@ -81,29 +72,97 @@ class _AppShellState extends ConsumerState<AppShell> {
       return Scaffold(
         body: SafeArea(
           child: Column(children: [
-            banner,
             Expanded(
-              child: Row(children: [
-                NavigationRail(
-                  extended: MediaQuery.of(context).size.width >= 1100,
-                  selectedIndex: index,
-                  onDestinationSelected: select,
-                  labelType: MediaQuery.of(context).size.width >= 1100
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  leading: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Daleel AI',
-                        style: Theme.of(context).textTheme.titleMedium),
+              child: Column(children: [
+                Container(
+                  height: 72,
+                  padding: const EdgeInsets.symmetric(horizontal: 48),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Theme.of(context).dividerColor,
+                      ),
+                    ),
                   ),
-                  destinations: [
-                    for (final d in _dests)
-                      NavigationRailDestination(
-                          icon: Icon(d.icon), label: Text(context.tr(d.key)))
-                  ],
+                  child: Row(children: [
+                    Image.asset('assets/logo.png',
+                        width: 38, height: 38, fit: BoxFit.contain),
+                    const SizedBox(width: 10),
+                    Text(
+                      'دليل',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 36),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: [
+                          for (final i in const [1, 3, 2, 0, 4, 6, 7])
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 4),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => select(i),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: i == index
+                                        ? Theme.of(context).colorScheme.surface
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    i == 0
+                                        ? 'اسأل دليل'
+                                        : i == 1
+                                            ? 'الرئيسية'
+                                            : i == 2
+                                                ? 'العملاء'
+                                                : i == 3
+                                                    ? 'الوحدات'
+                                                    : i == 6
+                                                        ? 'المعاينات'
+                                                        : i == 4
+                                                            ? 'المحادثات'
+                                                            : 'الدعم الفني',
+                                    style: TextStyle(
+                                      color: i == index
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                      fontWeight: i == index
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton(
+                      onPressed: () => select(9),
+                      child: const Text('حسابي'),
+                    ),
+                    TextButton(
+                      onPressed: () => select(10),
+                      child: const Text('الإعدادات'),
+                    ),
+                  ]),
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
+                Expanded(
+                  child: body,
+                ),
               ]),
             ),
           ]),
@@ -115,16 +174,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Icon(Icons.home_work_outlined, size: 25),
-            const SizedBox(width: 9),
-            Text(
-              'DALEEL',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 3,
-                  ),
-            ),
+            Image.asset('assets/logo.png',
+                width: 34, height: 34, fit: BoxFit.contain),
+            const SizedBox(width: 8),
+            Text('دليل',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    )),
           ],
         ),
       ),
@@ -154,7 +210,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ]),
         ),
       ),
-      body: SafeArea(child: Column(children: [banner, Expanded(child: body)])),
+      body: SafeArea(child: body),
       bottomNavigationBar: size.height >= 600 && !keyboardVisible
           ? NavigationBar(
               selectedIndex: mobileSelected < 0 ? 4 : mobileSelected,

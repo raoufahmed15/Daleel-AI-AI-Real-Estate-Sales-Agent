@@ -92,6 +92,78 @@ class Repository {
           Property.fromJson);
   Future<Property> property(int id) async =>
       Property.fromJson(await api.get('/api/properties/$id') as Json);
+  Future<List<CatalogProject>> catalogProjects({String? market}) async {
+    final result =
+        await api.get('/api/catalog/projects', query: {'market': market});
+    return (result as List)
+        .map((item) => CatalogProject.fromJson(item as Json))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> catalogUnitPage({
+    required String market,
+    String? q,
+    String? projectId,
+    String? unitType,
+    String? phase,
+    int? minPrice,
+    int? maxPrice,
+    double? minArea,
+    double? maxArea,
+    bool ready = false,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final result = await api.get('/api/catalog/units', query: {
+      'market': market,
+      'q': q,
+      'project_id': projectId,
+      'unit_type': unitType,
+      'phase': phase,
+      'min_price': minPrice,
+      'max_price': maxPrice,
+      'min_area': minArea,
+      'max_area': maxArea,
+      'ready': ready ? 'true' : null,
+      'limit': limit,
+      'offset': offset,
+    }) as Json;
+    return {
+      'items': (result['items'] as List)
+          .map((item) => CatalogUnit.fromJson(item as Json))
+          .toList(),
+      'total': result['total'] as int,
+    };
+  }
+
+  Future<Json> catalogUnit(String unitId) async =>
+      await api.get('/api/catalog/units/$unitId') as Json;
+  Future<Json> catalogFilters(String market) async =>
+      await api.get('/api/catalog/filters', query: {'market': market}) as Json;
+  Future<List<Json>> catalogFavorites(String customerId) async =>
+      ((await api.get('/api/catalog/favorites/$customerId')) as List)
+          .cast<Json>();
+  Future<List<Json>> catalogSupport(String customerId) async =>
+      ((await api.get('/api/catalog/support/$customerId')) as List)
+          .cast<Json>();
+  Future<void> addCatalogFavorite(String customerId, String unitId) =>
+      api.post('/api/catalog/favorites',
+          body: {'customer_id': customerId, 'unit_id': unitId});
+  Future<void> removeCatalogFavorite(String customerId, String unitId) =>
+      api.delete('/api/catalog/favorites', query: {
+        'customer_id': customerId,
+        'unit_id': unitId,
+      });
+  Future<Json> catalogAccount() async =>
+      await api.get('/api/catalog/account/current') as Json;
+  Future<Json> catalogProject(String projectId) async =>
+      await api.get('/api/catalog/projects/$projectId') as Json;
+  Future<List<Json>> catalogRequests() async =>
+      ((await api.get('/api/catalog/requests')) as List).cast<Json>();
+  Future<Json> sendCatalogSupportMessage(
+          String customerId, String text) async =>
+      await api.post('/api/catalog/support/$customerId/message',
+          body: {'text': text}) as Json;
   Future<Property> createProperty(Json body) async =>
       Property.fromJson(await api.post('/api/properties', body: body) as Json);
   Future<Property> updateProperty(int id, Json body) async => Property.fromJson(

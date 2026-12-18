@@ -268,14 +268,14 @@ const Map<String, String> _en = {
 };
 
 const Map<String, String> _ar = {
-  'nav_dashboard': 'لوحة المتابعة',
-  'nav_chat': 'المساعد الذكي',
-  'nav_leads': 'العملاء المحتملون',
-  'nav_properties': 'العقارات',
+  'nav_dashboard': 'الرئيسية',
+  'nav_chat': 'اسأل دليل',
+  'nav_leads': 'العملاء',
+  'nav_properties': 'الوحدات',
   'nav_conversation': 'محادثات العملاء التجريبية',
   'nav_crm': 'بيئة CRM التجريبية',
   'nav_bookings': 'المعاينات',
-  'nav_handoffs': 'التحويل لموظف',
+  'nav_handoffs': 'الدعم الفني',
   'nav_integrations': 'التكاملات',
   'nav_settings': 'الإعدادات',
   'nav_home': 'الرئيسية',
