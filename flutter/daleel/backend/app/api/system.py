@@ -30,7 +30,9 @@ HF_POINTS = [
 
 def _module_info(registry):
     return [{"module": k, "title": v["title"], "description": v["description"], "status": registry.status(k),
-             "label": "Integrated" if registry.status(k) == "integrated" else "Not integrated yet",
+             "label": "Integrated" if registry.status(k) == "integrated"
+             else "Not configured" if registry.status(k) == "not_configured"
+             else "Not integrated yet",
              "endpoint": v["route"], "integration_slot": v["slot"]} for k, v in MODULES.items()]
 
 

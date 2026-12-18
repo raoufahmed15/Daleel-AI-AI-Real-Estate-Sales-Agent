@@ -19,6 +19,29 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          customerTokenProvider.overrideWith((ref) => 'test-token'),
+          recommendationsHomeProvider.overrideWith(
+            (ref) async => {
+              'personalized': false,
+              'rows': [
+                {
+                  'key': 'available_sale',
+                  'market': 'sale',
+                  'title': 'الوحدات المختارة',
+                  'cards': [
+                    {
+                      'id': 'unit-1',
+                      'code': 'A-019',
+                      'title': 'شقة 3 غرف · دليل',
+                      'price': 9125000,
+                      'area': 173,
+                      'status': 'available',
+                    },
+                  ],
+                },
+              ],
+            },
+          ),
           propertiesProvider.overrideWith(
             (ref) async => PageResult<Property>([
               Property.fromJson({
@@ -58,7 +81,7 @@ void main() {
 
     expect(find.text('دليل'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
-    expect(find.text('Palm Residence'), findsOneWidget);
+    expect(find.text('A-019'), findsOneWidget);
     await tester.tap(find.text('اسأل دليل').first);
     await tester.pumpAndSettle();
     expect(
@@ -66,8 +89,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byIcon(Icons.mic_none), findsOneWidget);
-    expect(
-        find.byTooltip('ارفع صورة لاستخراج النص منها'), findsOneWidget);
+    expect(find.byTooltip('ارفع صورة لاستخراج النص منها'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pumpAndSettle();
     expect(find.text('خصوصية تحويل الصوت إلى نص'), findsOneWidget);
@@ -128,6 +150,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          customerTokenProvider.overrideWith((ref) => 'test-token'),
           propertiesProvider.overrideWith(
             (ref) async => PageResult<Property>([], 0),
           ),
@@ -158,8 +181,7 @@ void main() {
     await tester.tap(find.text('المحادثات').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('أضف عميلًا أولًا لبدء محادثة تجريبية.'),
-        findsOneWidget);
+    expect(find.text('أضف عميلًا أولًا لبدء محادثة تجريبية.'), findsOneWidget);
     expect(find.text('عميل جديد'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

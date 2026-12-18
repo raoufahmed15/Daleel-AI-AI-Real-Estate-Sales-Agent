@@ -21,6 +21,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
   String? _unitType;
   String? _phase;
   bool _ready = false;
+  String? _finishing;
+  String? _view;
+  String? _furnishing;
+  String? _landUse;
+  String? _utilities;
+  String? _governorate;
+  int? _minPrice;
+  int? _maxPrice;
+  double? _minArea;
+  double? _maxArea;
+  int? _floorMin;
+  int? _floorMax;
+  String _sort = 'price_asc';
   bool _loading = true;
   String? _error;
   List<CatalogUnit> _units = [];
@@ -51,6 +64,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
     _unitType = null;
     _phase = null;
     _ready = false;
+    _finishing = null;
+    _view = null;
+    _furnishing = null;
+    _landUse = null;
+    _utilities = null;
+    _governorate = null;
+    _minPrice = null;
+    _maxPrice = null;
+    _minArea = null;
+    _maxArea = null;
+    _floorMin = null;
+    _floorMax = null;
+    _sort = 'price_asc';
     _load();
   }
 
@@ -71,6 +97,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
           unitType: _unitType,
           phase: _phase,
           ready: _ready,
+          finishing: _finishing,
+          view: _view,
+          furnishing: _furnishing,
+          landUse: _landUse,
+          utilities: _utilities,
+          governorate: _governorate,
+          minPrice: _minPrice,
+          maxPrice: _maxPrice,
+          minArea: _minArea,
+          maxArea: _maxArea,
+          floorMin: _floorMin,
+          floorMax: _floorMax,
+          sort: _sort,
           limit: 200,
         ),
         repo.catalogFilters(market),
@@ -90,6 +129,282 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
         _loading = false;
       });
     }
+  }
+
+  int get _activeFilterCount =>
+      (_governorate != null ? 1 : 0) +
+      (_projectId != null ? 1 : 0) +
+      (_unitType != null ? 1 : 0) +
+      (_phase != null ? 1 : 0) +
+      (_finishing != null ? 1 : 0) +
+      (_view != null ? 1 : 0) +
+      (_furnishing != null ? 1 : 0) +
+      (_landUse != null ? 1 : 0) +
+      (_utilities != null ? 1 : 0) +
+      (_ready ? 1 : 0) +
+      (_minPrice != null || _maxPrice != null ? 1 : 0) +
+      (_minArea != null || _maxArea != null ? 1 : 0) +
+      (_floorMin != null || _floorMax != null ? 1 : 0);
+
+  void _openFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final projects =
+              (_filters['projects'] as List? ?? const []).cast<Map>();
+          final types = (_filters['types'] as List? ?? const []).cast<Map>();
+          final phases = (_filters['phases'] as List? ?? const []).cast<Map>();
+          final finishings =
+              (_filters['finishings'] as List? ?? const []).cast<Map>();
+          final views = (_filters['views'] as List? ?? const []).cast<Map>();
+          final governorates =
+              (_filters['governorates'] as List? ?? const []).cast<Map>();
+          final landUses =
+              (_filters['land_uses'] as List? ?? const []).cast<Map>();
+          final utilities =
+              (_filters['utilities'] as List? ?? const []).cast<Map>();
+          final furnishings =
+              (_filters['furnishings'] as List? ?? const []).cast<Map>();
+          final market = _market;
+
+          Widget chipGroup(
+            String title,
+            List<Map> options,
+            String valueKey,
+            String? selected,
+            ValueChanged<String?> onSelected,
+          ) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(sheetContext).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in options)
+                      ChoiceChip(
+                        label: Text('${option['label']}'),
+                        selected: selected == '${option[valueKey]}',
+                        onSelected: (chosen) {
+                          onSelected(chosen ? '${option[valueKey]}' : null);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            );
+          }
+
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              initialChildSize: .88,
+              minChildSize: .55,
+              maxChildSize: .95,
+              expand: false,
+              builder: (_, controller) => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          'الفلاتر',
+                          style: Theme.of(sheetContext).textTheme.titleLarge,
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _projectId = null;
+                              _unitType = null;
+                              _phase = null;
+                              _ready = false;
+                              _finishing = null;
+                              _view = null;
+                              _furnishing = null;
+                              _landUse = null;
+                              _utilities = null;
+                              _governorate = null;
+                              _minPrice = null;
+                              _maxPrice = null;
+                              _minArea = null;
+                              _maxArea = null;
+                              _floorMin = null;
+                              _floorMax = null;
+                            });
+                            setSheetState(() {});
+                            _load();
+                          },
+                          child: const Text('امسح الكل'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: controller,
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        if (governorates.length > 1)
+                          chipGroup(
+                            'المحافظة',
+                            governorates,
+                            'value',
+                            _governorate,
+                            (value) => setSheetState(
+                              () => setState(() => _governorate = value),
+                            ),
+                          ),
+                        if (projects.length > 1) ...[
+                          const SizedBox(height: 16),
+                          chipGroup(
+                            'المشروع',
+                            [
+                              for (final project in projects)
+                                {
+                                  'value': project['id'],
+                                  'label': project['name_ar'],
+                                }
+                            ],
+                            'value',
+                            _projectId,
+                            (value) => setSheetState(
+                              () => setState(() => _projectId = value),
+                            ),
+                          ),
+                        ],
+                        if (market == 'land') ...[
+                          if (landUses.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'الاستخدام',
+                              landUses,
+                              'value',
+                              _landUse,
+                              (value) => setSheetState(
+                                () => setState(() => _landUse = value),
+                              ),
+                            ),
+                          ],
+                          if (utilities.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'المرافق',
+                              utilities,
+                              'value',
+                              _utilities,
+                              (value) => setSheetState(
+                                () => setState(() => _utilities = value),
+                              ),
+                            ),
+                          ],
+                        ] else ...[
+                          if (types.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'نوع الوحدة',
+                              [
+                                for (final type in types)
+                                  {
+                                    'value': type['code'],
+                                    'label': type['name_ar'],
+                                  }
+                              ],
+                              'value',
+                              _unitType,
+                              (value) => setSheetState(
+                                () => setState(() => _unitType = value),
+                              ),
+                            ),
+                          ],
+                          if (market == 'rent' && furnishings.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'الفرش',
+                              furnishings,
+                              'value',
+                              _furnishing,
+                              (value) => setSheetState(
+                                () => setState(() => _furnishing = value),
+                              ),
+                            ),
+                          ],
+                          if (market == 'sale' && phases.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'المرحلة',
+                              phases,
+                              'code',
+                              _phase,
+                              (value) => setSheetState(
+                                () => setState(() => _phase = value),
+                              ),
+                            ),
+                          ],
+                          if (finishings.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'التشطيب',
+                              finishings,
+                              'value',
+                              _finishing,
+                              (value) => setSheetState(
+                                () => setState(() => _finishing = value),
+                              ),
+                            ),
+                          ],
+                          if (views.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            chipGroup(
+                              'الإطلالة',
+                              views,
+                              'value',
+                              _view,
+                              (value) => setSheetState(
+                                () => setState(() => _view = value),
+                              ),
+                            ),
+                          ],
+                          if (market == 'sale') ...[
+                            const SizedBox(height: 16),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('جاهزة للاستلام'),
+                              value: _ready,
+                              onChanged: (value) => setSheetState(
+                                () => setState(() => _ready = value ?? false),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _load();
+                        },
+                        child: const Text('اعرض النتائج'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -113,12 +428,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
           ],
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            SizedBox(
-              width: 280,
+            Expanded(
               child: TextField(
                 controller: _search,
                 onSubmitted: (_) => _load(),
@@ -128,39 +440,41 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
                 ),
               ),
             ),
-            _FilterDropdown(
-              label: 'المشروع',
-              value: _projectId,
-              options: [
-                for (final item in (_filters['projects'] as List? ?? const []))
-                  (item['id'] as String, item['name_ar'] as String)
-              ],
-              onChanged: (value) {
-                setState(() => _projectId = value);
-                _load();
-              },
-            ),
-            _FilterDropdown(
-              label: 'النوع',
-              value: _unitType,
-              options: [
-                for (final item in (_filters['types'] as List? ?? const []))
-                  (item['code'] as String, item['name_ar'] as String)
-              ],
-              onChanged: (value) {
-                setState(() => _unitType = value);
-                _load();
-              },
-            ),
-            FilterChip(
-              label: const Text('جاهز للاستلام'),
-              selected: _ready,
-              onSelected: (value) {
-                setState(() => _ready = value);
-                _load();
-              },
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              onPressed: _openFilters,
+              icon: const Icon(Icons.tune),
+              label: Text(_activeFilterCount == 0
+                  ? 'الفلاتر'
+                  : 'الفلاتر · $_activeFilterCount'),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: DropdownButtonFormField<String>(
+            initialValue: _sort,
+            isDense: true,
+            decoration: const InputDecoration(
+              labelText: 'ترتيب حسب',
+              isDense: true,
+              constraints: BoxConstraints(maxWidth: 220),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'price_asc', child: Text('الأرخص أولًا')),
+              DropdownMenuItem(
+                  value: 'price_desc', child: Text('الأغلى أولًا')),
+              DropdownMenuItem(value: 'area_desc', child: Text('الأكبر مساحة')),
+              DropdownMenuItem(
+                  value: 'delivery_asc', child: Text('الأقرب تسليمًا')),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _sort = value);
+              _load();
+            },
+          ),
         ),
         const SizedBox(height: 16),
         Expanded(
@@ -247,46 +561,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen>
           ),
         ),
       ],
-    );
-  }
-}
-
-class _FilterDropdown extends StatelessWidget {
-  const _FilterDropdown({
-    required this.label,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String? value;
-  final List<(String, String)> options;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 190,
-      child: DropdownButtonFormField<String>(
-        initialValue: value,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          const DropdownMenuItem<String>(
-            value: null,
-            child: Text('الكل'),
-          ),
-          for (final option in options)
-            DropdownMenuItem<String>(
-              value: option.$1,
-              child: Text(
-                option.$2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-        ],
-        onChanged: onChanged,
-      ),
     );
   }
 }

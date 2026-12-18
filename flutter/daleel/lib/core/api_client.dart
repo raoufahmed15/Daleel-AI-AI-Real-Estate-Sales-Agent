@@ -58,9 +58,14 @@ class ApiClient {
   }
 
   Future<dynamic> _send(String method, String path,
-      {Map<String, dynamic>? query, Object? body}) async {
+      {Map<String, dynamic>? query,
+      Object? body,
+      String? authorization}) async {
     final req = http.Request(method, _uri(path, query));
     req.headers['Content-Type'] = 'application/json';
+    if (authorization != null && authorization.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $authorization';
+    }
     if (body != null) req.body = jsonEncode(body);
     try {
       final streamed = await _client.send(req).timeout(timeout);
@@ -96,10 +101,11 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      _send('GET', path, query: query);
-  Future<dynamic> post(String path, {Object? body}) =>
-      _send('POST', path, body: body);
+  Future<dynamic> get(String path,
+          {Map<String, dynamic>? query, String? authorization}) =>
+      _send('GET', path, query: query, authorization: authorization);
+  Future<dynamic> post(String path, {Object? body, String? authorization}) =>
+      _send('POST', path, body: body, authorization: authorization);
   Future<dynamic> put(String path, {Object? body}) =>
       _send('PUT', path, body: body);
   Future<dynamic> patch(String path, {Object? body}) =>

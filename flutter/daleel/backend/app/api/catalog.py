@@ -87,6 +87,15 @@ def units(
     min_area: float | None = None,
     max_area: float | None = None,
     ready: bool = False,
+    finishing: str | None = None,
+    view: str | None = None,
+    furnishing: str | None = None,
+    land_use: str | None = None,
+    utilities: str | None = None,
+    governorate: str | None = None,
+    floor_min: int | None = None,
+    floor_max: int | None = None,
+    sort: str = "price_asc",
     limit: int = Query(50, ge=1, le=200),
     offset: int = 0,
 ):
@@ -116,6 +125,30 @@ def units(
         params["max_area"] = max_area
     if ready:
         filters.append("date(u.delivery_date) <= date('now')")
+    if finishing:
+        filters.append("u.finishing = :finishing")
+        params["finishing"] = finishing
+    if view:
+        filters.append("u.view = :view")
+        params["view"] = view
+    if furnishing:
+        filters.append("rt.furnishing = :furnishing")
+        params["furnishing"] = furnishing
+    if land_use:
+        filters.append("lp.land_use = :land_use")
+        params["land_use"] = land_use
+    if utilities:
+        filters.append("lp.utilities = :utilities")
+        params["utilities"] = utilities
+    if governorate:
+        filters.append("p.governorate = :governorate")
+        params["governorate"] = governorate
+    if floor_min is not None:
+        filters.append("u.floor >= :floor_min")
+        params["floor_min"] = floor_min
+    if floor_max is not None:
+        filters.append("u.floor <= :floor_max")
+        params["floor_max"] = floor_max
 
     price_sql = """
         (SELECT up.price_egp
@@ -142,6 +175,11 @@ def units(
         JOIN unit_type ut ON ut.code = u.unit_type_code
         WHERE {where}
     """), params).scalar()
+    sort_sql = {
+        "price_desc": f"{price_sql} DESC",
+        "area_desc": "u.area_m2 DESC",
+        "delivery_asc": "u.delivery_date ASC",
+    }.get(sort, f"{price_sql} ASC")
     rows = db.execute(text(f"""
         SELECT u.*, ut.name_ar AS unit_type_name, ph.code AS phase_code,
                ph.name_ar AS phase_name, b.code AS building_code,
@@ -161,7 +199,7 @@ def units(
         LEFT JOIN land_plot lp ON lp.unit_id = u.id
         LEFT JOIN rental_terms rt ON rt.unit_id = u.id
         WHERE {where}
-        ORDER BY u.listed_at DESC, u.code
+        ORDER BY {sort_sql}, u.code
         LIMIT :limit OFFSET :offset
     """), params).fetchall()
     return {
@@ -232,10 +270,86 @@ def filters(db=Depends(get_db), market: str = "sale"):
         WHERE p.market = :market
         ORDER BY ph.code
     """), {"market": market}).fetchall()
+    finishings = db.execute(text("""
+        SELECT DISTINCT u.finishing AS value
+        FROM unit u JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market AND u.finishing IS NOT NULL
+        ORDER BY u.finishing
+    """), {"market": market}).fetchall()
+    views = db.execute(text("""
+        SELECT DISTINCT u.view AS value
+        FROM unit u JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market AND u.view IS NOT NULL
+        ORDER BY u.view
+    """), {"market": market}).fetchall()
+    governorates = db.execute(text("""
+        SELECT DISTINCT p.governorate AS value
+        FROM project p
+        WHERE p.market = :market
+        ORDER BY p.governorate
+    """), {"market": market}).fetchall()
+    land_uses = db.execute(text("""
+        SELECT DISTINCT lp.land_use AS value
+        FROM land_plot lp JOIN unit u ON u.id = lp.unit_id
+        JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market
+        ORDER BY lp.land_use
+    """), {"market": market}).fetchall()
+    utilities = db.execute(text("""
+        SELECT DISTINCT lp.utilities AS value
+        FROM land_plot lp JOIN unit u ON u.id = lp.unit_id
+        JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market
+        ORDER BY lp.utilities
+    """), {"market": market}).fetchall()
+    furnishings = db.execute(text("""
+        SELECT DISTINCT rt.furnishing AS value
+        FROM rental_terms rt JOIN unit u ON u.id = rt.unit_id
+        JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market
+        ORDER BY rt.furnishing
+    """), {"market": market}).fetchall()
+    bounds = db.execute(text("""
+        SELECT MIN(u.area_m2) AS area_min, MAX(u.area_m2) AS area_max,
+               MIN(COALESCE((
+                   SELECT up.price_egp FROM unit_price up
+                   JOIN price_list pl ON pl.id = up.price_list_id
+                   WHERE up.unit_id = u.id AND pl.status = 'active'
+                   ORDER BY pl.valid_from DESC LIMIT 1
+               ), 0)) AS price_min,
+               MAX(COALESCE((
+                   SELECT up.price_egp FROM unit_price up
+                   JOIN price_list pl ON pl.id = up.price_list_id
+                   WHERE up.unit_id = u.id AND pl.status = 'active'
+                   ORDER BY pl.valid_from DESC LIMIT 1
+               ), 0)) AS price_max
+        FROM unit u JOIN building b ON b.id = u.building_id
+        JOIN phase ph ON ph.id = b.phase_id
+        JOIN project p ON p.id = ph.project_id
+        WHERE p.market = :market
+    """), {"market": market}).fetchone()
     return {
         "types": [_row_dict(row) for row in types],
         "projects": [_row_dict(row) for row in projects],
         "phases": [_row_dict(row) for row in phases],
+        "finishings": [{"value": r[0], "label": r[0]} for r in finishings],
+        "views": [{"value": r[0], "label": r[0]} for r in views],
+        "governorates": [{"value": r[0], "label": r[0]} for r in governorates],
+        "land_uses": [{"value": r[0], "label": r[0]} for r in land_uses],
+        "utilities": [{"value": r[0], "label": r[0]} for r in utilities],
+        "furnishings": [{"value": r[0], "label": r[0]} for r in furnishings],
+        "price": dict(bounds._mapping) if bounds else {"price_min": 0, "price_max": 0},
+        "area": dict(bounds._mapping) if bounds else {"area_min": 0, "area_max": 0},
     }
 
 

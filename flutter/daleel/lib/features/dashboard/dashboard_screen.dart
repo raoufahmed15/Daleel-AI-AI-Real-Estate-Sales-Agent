@@ -6,7 +6,6 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../properties/properties_screen.dart';
-import '../properties/property_detail_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -61,6 +60,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onRefresh: () async {
         await Future.wait([
           ref.refresh(propertiesProvider.future),
+          ref.refresh(recommendationsHomeProvider.future),
           ref.refresh(dashboardProvider.future),
         ]);
       },
@@ -235,7 +235,7 @@ class _FeaturedProperties extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final properties = ref.watch(propertiesProvider);
+    final feed = ref.watch(recommendationsHomeProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -256,16 +256,17 @@ class _FeaturedProperties extends ConsumerWidget {
           ),
         ]),
         const SizedBox(height: 12),
-        AsyncBody<PageResult<Property>>(
-          value: properties,
-          onRetry: () => ref.invalidate(propertiesProvider),
-          builder: (page) {
-            final items = page.items
-                .where((property) =>
-                    selectedType == null ||
-                    property.propertyType == selectedType)
-                .take(6)
-                .toList();
+        AsyncBody<Map<String, dynamic>>(
+          value: feed,
+          onRetry: () => ref.invalidate(recommendationsHomeProvider),
+          builder: (result) {
+            final rows = (result['rows'] as List).cast<Map<String, dynamic>>();
+            final saleRow = rows.cast<Map<String, dynamic>>().firstWhere(
+                  (row) => row['market'] == 'sale',
+                  orElse: () => const {},
+                );
+            final items = (saleRow['cards'] as List? ?? const [])
+                .cast<Map<String, dynamic>>();
             if (items.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
@@ -278,124 +279,92 @@ class _FeaturedProperties extends ConsumerWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: items.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, index) => _PropertyCard(
-                  property: items[index],
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          PropertyDetailScreen(propertyId: items[index].id),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return SizedBox(
+                    width: 272,
+                    child: Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onSeeAll,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              height: 142,
+                              width: double.infinity,
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF5A4530),
+                                    Color(0xFF30271F),
+                                    Color(0xFF1C1916),
+                                  ],
+                                ),
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.apartment_rounded,
+                                  size: 52,
+                                  color: Color(0x66E1C49F),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item['title']}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '${item['code']}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    item['price'] == null
+                                        ? 'السعر غير متاح'
+                                        : '${item['price']} ${context.tr('egp')}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             );
           },
         ),
       ],
-    );
-  }
-}
-
-class _PropertyCard extends StatelessWidget {
-  const _PropertyCard({required this.property, required this.onTap});
-
-  final Property property;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 272,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 142,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF5A4530),
-                      Color(0xFF30271F),
-                      Color(0xFF1C1916),
-                    ],
-                  ),
-                ),
-                child: Stack(children: [
-                  Positioned(
-                    right: -14,
-                    bottom: -34,
-                    child: Icon(
-                      Icons.apartment_rounded,
-                      size: 174,
-                      color: colors.primary.withValues(alpha: .25),
-                    ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    top: 12,
-                    child: StatusChip(property.availability),
-                  ),
-                  const Center(
-                    child: Icon(
-                      Icons.home_work_outlined,
-                      size: 42,
-                      color: Color(0xFFE1C49F),
-                    ),
-                  ),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      property.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 5),
-                    Row(children: [
-                      Icon(Icons.location_on_outlined,
-                          size: 15, color: colors.secondary),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          property.location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 7),
-                    Text(
-                      fmtMoney(context, property.price),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

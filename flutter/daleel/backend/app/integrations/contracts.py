@@ -187,4 +187,12 @@ class ModuleRegistry:
         return self._handlers.get(name)
 
     def status(self, name: str) -> ModuleStatus:
-        return "integrated" if name in self._handlers else "not_implemented"
+        if name not in self._handlers:
+            return "not_implemented"
+        if name == "ocr":
+            try:
+                __import__("paddleocr")
+                __import__("paddle")
+            except ImportError:
+                return "not_configured"
+        return "integrated"

@@ -22,6 +22,8 @@ String defaultRagBaseUrl() =>
 
 final baseUrlProvider = StateProvider<String>((ref) => defaultBaseUrl());
 final ragBaseUrlProvider = StateProvider<String>((ref) => defaultRagBaseUrl());
+final customerTokenProvider = StateProvider<String?>((ref) => null);
+final staffTokenProvider = StateProvider<String?>((ref) => null);
 final apiProvider =
     Provider<ApiClient>((ref) => ApiClient(ref.watch(baseUrlProvider)));
 final ragApiProvider = Provider<ApiClient>((ref) => ApiClient(
@@ -31,7 +33,11 @@ final ragApiProvider = Provider<ApiClient>((ref) => ApiClient(
 final repoProvider = Provider<Repository>(
     (ref) => Repository(ref.watch(apiProvider), ref.watch(ragApiProvider)));
 final localeProvider = StateProvider<Locale>((ref) => const Locale('ar'));
-final navIndexProvider = StateProvider<int>((ref) => 1);
+final navIndexProvider = StateProvider<int>((ref) {
+  final token = ref.watch(customerTokenProvider);
+  final staffToken = ref.watch(staffTokenProvider);
+  return token == null && staffToken == null ? 9 : 1;
+});
 
 final dashboardProvider =
     FutureProvider.autoDispose((ref) => ref.watch(repoProvider).dashboard());
@@ -40,9 +46,11 @@ final integrationsProvider =
 final settingsProvider =
     FutureProvider.autoDispose((ref) => ref.watch(repoProvider).settings());
 
-final catalogMarketProvider =
-    StateProvider<String>((ref) => 'sale');
-final catalogProjectsProvider =
-    FutureProvider.autoDispose.family<List<CatalogProject>, String>(
-        (ref, market) =>
-            ref.watch(repoProvider).catalogProjects(market: market));
+final catalogMarketProvider = StateProvider<String>((ref) => 'sale');
+final catalogProjectsProvider = FutureProvider.autoDispose
+    .family<List<CatalogProject>, String>((ref, market) =>
+        ref.watch(repoProvider).catalogProjects(market: market));
+
+final recommendationsHomeProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>(
+        (ref) => ref.watch(repoProvider).recommendationHome());

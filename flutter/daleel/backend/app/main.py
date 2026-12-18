@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 
 from . import config
-from .api import bookings, conversations, guardrails, handoffs, leads, properties, system, catalog
+from .api import bookings, conversations, guardrails, handoffs, leads, properties, system, catalog, auth
+from .recommendations_api import router as recommendations_router
 from .database import init_db, make_engine, make_session_factory
 from .errors import install_handlers
 from .integrations.contracts import ModuleRegistry
@@ -54,7 +55,7 @@ def create_app(database_url: str | None = None, auto_seed: bool | None = None) -
     else:
         ext.register(app.state.registry)
 
-    for r in (system.router, leads.router, properties.router, catalog.router, bookings.router, handoffs.router,
+    for r in (system.router, leads.router, properties.router, catalog.router, recommendations_router, auth.router, bookings.router, handoffs.router,
               conversations.router, guardrails.router):
         app.include_router(r)
     return app

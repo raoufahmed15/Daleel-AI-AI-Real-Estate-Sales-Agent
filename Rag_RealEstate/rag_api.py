@@ -24,6 +24,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+ANSWER_CACHE = {}
+ANSWER_CACHE_MAX = 64
 
 
 class ChatRequest(BaseModel):
@@ -45,6 +47,11 @@ def get_agent():
     return create_agent()
 
 
+@app.on_event("startup")
+def prewarm_agent():
+    get_agent()
+
+
 @lru_cache(maxsize=1)
 def get_asr_client():
     from gradio_client import Client
@@ -59,7 +66,15 @@ def health() -> dict[str, str]:
 
 @app.post("/api/chat")
 def chat(body: ChatRequest) -> dict:
-    return get_agent().ask(body.query, body.session_id).to_dict()
+    key = (body.session_id, body.query.strip())
+    cached = ANSWER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    result = get_agent().ask(body.query, body.session_id).to_dict()
+    if len(ANSWER_CACHE) >= ANSWER_CACHE_MAX:
+        ANSWER_CACHE.pop(next(iter(ANSWER_CACHE)))
+    ANSWER_CACHE[key] = result
+    return result
 
 
 @app.post("/api/transcribe")

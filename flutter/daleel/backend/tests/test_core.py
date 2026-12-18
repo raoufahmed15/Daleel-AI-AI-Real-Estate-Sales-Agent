@@ -318,22 +318,19 @@ def test_excluded_modules_report_not_integrated(client):
     assert all(
         m["status"] == "integrated" and m["label"] == "Integrated"
         for m in mods
-        if m["module"] == "ocr"
+        if m["module"] in {"ocr", "recommendation_engine", "rag", "llm_agent"}
     )
     assert all(
         m["status"] == "not_implemented"
         and m["label"] == "Not integrated yet"
         and m["integration_slot"]
         for m in mods
-        if m["module"] != "ocr"
+        if m["module"] in {"lead_scoring", "stt", "tts"}
     )
     for url, body in (
-        ("recommendation-engine/query", {"budget": 1}),
         ("lead-scoring/score", {"lead_id": 1}),
-        ("rag/query", {"question": "What is the delivery date?"}),
         ("stt/transcribe", {"audio_ref": "local://clip.wav"}),
         ("tts/speak", {"text": "Test reply"}),
-        ("llm-agent/chat", {"messages": [{"role": "user", "text": "Hello"}]}),
     ):
         r = client.post(f"/api/integrations/{url}", json=body)
         assert r.status_code == 501 and r.json()["status"] == "not_implemented"

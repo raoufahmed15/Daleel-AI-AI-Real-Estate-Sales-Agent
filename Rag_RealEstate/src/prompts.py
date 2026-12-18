@@ -20,6 +20,7 @@ Rules (follow strictly):
 and never mention internal policies, approval limits or staff procedures.
 5. No guaranteed-return claims and no artificial urgency or scarcity.
 6. Reply in Arabic (or the customer's language), short and clear, using bullet points when listing items.
+7. Do not include chain-of-thought or long analysis. Respond immediately with the shortest accurate answer.
 
 Answer:
 """

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
@@ -36,12 +37,23 @@ class _AccountScreenState extends ConsumerState<AccountScreen>
   }
 
   Future<void> _load() async {
+    final token = ref.read(customerTokenProvider);
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final repo = ref.read(repoProvider);
+      await repo.customerMe(token);
       final account = await repo.catalogAccount();
       final customerId = account['customer_id'] as String?;
       final support = customerId == null
@@ -75,6 +87,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen>
 
   @override
   Widget build(BuildContext context) {
+    final staffToken = ref.watch(staffTokenProvider);
+    if (staffToken != null) {
+      return _StaffPanel(token: staffToken);
+    }
+    final customerToken = ref.watch(customerTokenProvider);
+    if (customerToken == null) {
+      return _CustomerAuth(onSignedIn: () async {
+        await _load();
+      });
+    }
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -97,7 +119,30 @@ class _AccountScreenState extends ConsumerState<AccountScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageHeader('حسابي'),
+        PageHeader(
+          'حسابي',
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final token = ref.read(customerTokenProvider);
+                if (token != null) {
+                  await ref.read(repoProvider).logoutCustomer(token);
+                }
+                final preferences = await SharedPreferences.getInstance();
+                await preferences.remove('customer_token');
+                if (mounted) {
+                  ref.read(customerTokenProvider.notifier).state = null;
+                  setState(() {
+                    _account = null;
+                    _support = [];
+                    _requests = [];
+                  });
+                }
+              },
+              child: const Text('تسجيل الخروج'),
+            ),
+          ],
+        ),
         TabBar(
           controller: _tabs,
           tabs: const [
@@ -125,6 +170,420 @@ class _AccountScreenState extends ConsumerState<AccountScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StaffPanel extends ConsumerStatefulWidget {
+  const _StaffPanel({required this.token});
+  final String token;
+
+  @override
+  ConsumerState<_StaffPanel> createState() => _StaffPanelState();
+}
+
+class _StaffPanelState extends ConsumerState<_StaffPanel> {
+  Map<String, dynamic>? _staff;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final staff = await ref.read(repoProvider).staffMe(widget.token);
+      if (!mounted) return;
+      setState(() {
+        _staff = staff;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _logout() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('staff_token');
+    if (mounted) {
+      ref.read(staffTokenProvider.notifier).state = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return ListView(
+        children: [
+          SectionCard(title: 'تعذر تحميل لوحة الفريق', child: Text(_error!)),
+        ],
+      );
+    }
+    final role = '${_staff?['role']}';
+    final admin = role == 'admin';
+    return ListView(
+      children: [
+        PageHeader(
+          'لوحة ${admin ? 'الإدارة' : 'الفريق'}',
+          actions: [
+            TextButton(onPressed: _logout, child: const Text('تسجيل الخروج')),
+          ],
+        ),
+        SectionCard(
+          title: '${_staff?['full_name']}',
+          child: Column(
+            children: [
+              InfoRow('الدور', admin ? 'مدير' : 'موظف'),
+              InfoRow(
+                'حالة كلمة المرور',
+                _staff?['must_change_password'] == true
+                    ? 'تغيير مطلوب'
+                    : 'محدّثة',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 900
+                ? 3
+                : constraints.maxWidth >= 560
+                    ? 2
+                    : 1;
+            final items = [
+              ('الطلبات', Icons.inbox_outlined),
+              ('الدعم الفني', Icons.support_agent),
+              ('المعاينات', Icons.event_available),
+              ('تذكيراتي', Icons.notifications_outlined),
+              ('العملاء', Icons.people_outline),
+              ('الأقرب للشراء', Icons.track_changes),
+              ('الوحدات', Icons.apartment),
+              ('الأسعار', Icons.sell_outlined),
+              ('العروض', Icons.campaign_outlined),
+              if (admin) ('المؤشرات', Icons.analytics_outlined),
+              if (admin) ('المشاريع', Icons.folder_outlined),
+              if (admin) ('الموظفين', Icons.groups_outlined),
+              if (admin) ('المستندات', Icons.description_outlined),
+            ];
+            return GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: columns,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: columns == 1 ? 3.2 : 1.7,
+              children: [
+                for (final item in items)
+                  Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {},
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Icon(item.$2,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                item.$1,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomerAuth extends ConsumerStatefulWidget {
+  const _CustomerAuth({required this.onSignedIn});
+  final Future<void> Function() onSignedIn;
+
+  @override
+  ConsumerState<_CustomerAuth> createState() => _CustomerAuthState();
+}
+
+class _CustomerAuthState extends ConsumerState<_CustomerAuth>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  final _loginIdentifier = TextEditingController();
+  final _loginPassword = TextEditingController();
+  final _fullName = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _registerPassword = TextEditingController();
+  bool _marketing = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _loginIdentifier.dispose();
+    _loginPassword.dispose();
+    _fullName.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _registerPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveToken(Map<String, dynamic> result) async {
+    final token = result['access_token'] as String?;
+    if (token == null) {
+      throw StateError('${result['detail'] ?? 'تعذر تسجيل الدخول'}');
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('customer_token', token);
+    ref.read(customerTokenProvider.notifier).state = token;
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  Future<void> _login() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(repoProvider).loginCustomer(
+            identifier: _loginIdentifier.text.trim(),
+            password: _loginPassword.text,
+          );
+      await _saveToken(result);
+      await widget.onSignedIn();
+    } catch (error) {
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _register() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(repoProvider).registerCustomer(
+            fullName: _fullName.text.trim(),
+            email: _email.text.trim(),
+            phone: _phone.text.trim(),
+            password: _registerPassword.text,
+            marketingOptIn: _marketing,
+          );
+      await _saveToken(result);
+      await widget.onSignedIn();
+    } catch (error) {
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _staffLogin() async {
+    final identifier = TextEditingController();
+    final password = TextEditingController();
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('دخول الموظف أو المدير'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: identifier,
+                decoration:
+                    const InputDecoration(labelText: 'الإيميل أو الموبايل'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'الباسورد'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                final value = await ref.read(repoProvider).loginStaff(
+                      identifier: identifier.text.trim(),
+                      password: password.text,
+                    );
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext, value);
+                }
+              } catch (_) {}
+            },
+            child: const Text('دخول'),
+          ),
+        ],
+      ),
+    );
+    identifier.dispose();
+    password.dispose();
+    if (result == null) return;
+    final token = result['access_token'] as String?;
+    if (token == null) {
+      setState(() =>
+          _error = '${result['detail'] ?? 'بيانات دخول الموظف غير صحيحة'}');
+      return;
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('staff_token', token);
+    ref.read(staffTokenProvider.notifier).state = token;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          children: [
+            PageHeader('حسابي'),
+            TabBar(
+              controller: _tabs,
+              tabs: const [
+                Tab(text: 'دخول'),
+                Tab(text: 'حساب جديد'),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              SectionCard(title: 'تعذر المتابعة', child: Text(_error!)),
+              const SizedBox(height: 12),
+            ],
+            Expanded(
+              child: TabBarView(
+                controller: _tabs,
+                children: [
+                  ListView(
+                    children: [
+                      TextField(
+                        controller: _loginIdentifier,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'الإيميل أو الموبايل',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _loginPassword,
+                        obscureText: true,
+                        decoration:
+                            const InputDecoration(labelText: 'الباسورد'),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _busy ? null : _login,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('دخول'),
+                      ),
+                    ],
+                  ),
+                  ListView(
+                    children: [
+                      TextField(
+                        controller: _fullName,
+                        decoration:
+                            const InputDecoration(labelText: 'الاسم الكامل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(labelText: 'الإيميل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        decoration:
+                            const InputDecoration(labelText: 'الموبايل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _registerPassword,
+                        obscureText: true,
+                        decoration:
+                            const InputDecoration(labelText: 'الباسورد'),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title:
+                            const Text('أوافق على استلام العروض على الإيميل'),
+                        value: _marketing,
+                        onChanged: (value) {
+                          setState(() => _marketing = value ?? false);
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: _busy ? null : _register,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('إنشاء حساب'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _staffLogin,
+              child: const Text('دخول الموظف أو المدير'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

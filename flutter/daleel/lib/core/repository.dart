@@ -111,6 +111,15 @@ class Repository {
     double? minArea,
     double? maxArea,
     bool ready = false,
+    String? finishing,
+    String? view,
+    String? furnishing,
+    String? landUse,
+    String? utilities,
+    String? governorate,
+    int? floorMin,
+    int? floorMax,
+    String sort = 'price_asc',
     int limit = 50,
     int offset = 0,
   }) async {
@@ -125,6 +134,15 @@ class Repository {
       'min_area': minArea,
       'max_area': maxArea,
       'ready': ready ? 'true' : null,
+      'finishing': finishing,
+      'view': view,
+      'furnishing': furnishing,
+      'land_use': landUse,
+      'utilities': utilities,
+      'governorate': governorate,
+      'floor_min': floorMin,
+      'floor_max': floorMax,
+      'sort': sort,
       'limit': limit,
       'offset': offset,
     }) as Json;
@@ -156,8 +174,46 @@ class Repository {
       });
   Future<Json> catalogAccount() async =>
       await api.get('/api/catalog/account/current') as Json;
+  Future<Json> registerCustomer({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String password,
+    bool marketingOptIn = false,
+  }) async =>
+      await api.post('/api/auth/register', body: {
+        'full_name': fullName,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'marketing_opt_in': marketingOptIn,
+      }) as Json;
+  Future<Json> loginCustomer({
+    required String identifier,
+    required String password,
+  }) async =>
+      await api.post('/api/auth/login', body: {
+        'identifier': identifier,
+        'password': password,
+      }) as Json;
+  Future<Json> customerMe(String token) async =>
+      await api.get('/api/auth/me', authorization: token) as Json;
+  Future<Json> logoutCustomer(String token) async =>
+      await api.post('/api/auth/logout', authorization: token) as Json;
+  Future<Json> loginStaff({
+    required String identifier,
+    required String password,
+  }) async =>
+      await api.post('/api/staff/auth/login', body: {
+        'identifier': identifier,
+        'password': password,
+      }) as Json;
+  Future<Json> staffMe(String token) async =>
+      await api.get('/api/staff/auth/me', authorization: token) as Json;
   Future<Json> catalogProject(String projectId) async =>
       await api.get('/api/catalog/projects/$projectId') as Json;
+  Future<Json> recommendationHome() async =>
+      await api.get('/api/recommendations/home') as Json;
   Future<List<Json>> catalogRequests() async =>
       ((await api.get('/api/catalog/requests')) as List).cast<Json>();
   Future<Json> sendCatalogSupportMessage(

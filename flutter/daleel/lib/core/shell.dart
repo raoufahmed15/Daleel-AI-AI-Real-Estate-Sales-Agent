@@ -192,7 +192,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: Row(children: [
                 const Icon(Icons.home_work_outlined, size: 30),
                 const SizedBox(width: 12),
-                Text('Daleel AI',
+                Text('دليل',
                     style: Theme.of(context).textTheme.titleLarge),
               ]),
             ),
