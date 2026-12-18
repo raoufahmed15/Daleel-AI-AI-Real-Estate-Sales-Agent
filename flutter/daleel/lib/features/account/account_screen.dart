@@ -93,9 +93,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen>
     }
     final customerToken = ref.watch(customerTokenProvider);
     if (customerToken == null) {
-      return _CustomerAuth(onSignedIn: () async {
-        await _load();
-      });
+      return const AccountAuthGate();
     }
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
@@ -313,6 +311,229 @@ class _StaffPanelState extends ConsumerState<_StaffPanel> {
           },
         ),
       ],
+    );
+  }
+}
+
+class AccountAuthGate extends ConsumerStatefulWidget {
+  const AccountAuthGate({super.key});
+
+  @override
+  ConsumerState<AccountAuthGate> createState() => _AccountAuthGateState();
+}
+
+class _AccountAuthGateState extends ConsumerState<AccountAuthGate>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  final _loginIdentifier = TextEditingController();
+  final _loginPassword = TextEditingController();
+  final _fullName = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _registerPassword = TextEditingController();
+  bool _marketing = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _loginIdentifier.dispose();
+    _loginPassword.dispose();
+    _fullName.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _registerPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveToken(Map<String, dynamic> result) async {
+    final token = result['access_token'] as String?;
+    if (token == null) {
+      throw StateError('${result['detail'] ?? 'تعذر تسجيل الدخول'}');
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('customer_token', token);
+    ref.read(customerTokenProvider.notifier).state = token;
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  Future<void> _login() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(repoProvider).loginCustomer(
+            identifier: _loginIdentifier.text.trim(),
+            password: _loginPassword.text,
+          );
+      await _saveToken(result);
+    } catch (error) {
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _register() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(repoProvider).registerCustomer(
+            fullName: _fullName.text.trim(),
+            email: _email.text.trim(),
+            phone: _phone.text.trim(),
+            password: _registerPassword.text,
+            marketingOptIn: _marketing,
+          );
+      await _saveToken(result);
+    } catch (error) {
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 470),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: colors.outline.withValues(alpha: .45)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/logo.png', width: 70, height: 70),
+            const SizedBox(height: 10),
+            Text(
+              'دليل',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            TabBar(
+              controller: _tabs,
+              tabs: const [
+                Tab(text: 'تسجيل الدخول'),
+                Tab(text: 'إنشاء حساب'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SectionCard(
+                  title: 'تعذر المتابعة',
+                  child: Text(_error!),
+                ),
+              ),
+            SizedBox(
+              height: 340,
+              child: TabBarView(
+                controller: _tabs,
+                children: [
+                  ListView(
+                    children: [
+                      TextField(
+                        controller: _loginIdentifier,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'الإيميل أو الموبايل',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _loginPassword,
+                        obscureText: true,
+                        decoration:
+                            const InputDecoration(labelText: 'الباسورد'),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _busy ? null : _login,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('تسجيل الدخول'),
+                      ),
+                    ],
+                  ),
+                  ListView(
+                    children: [
+                      TextField(
+                        controller: _fullName,
+                        decoration:
+                            const InputDecoration(labelText: 'الاسم الكامل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(labelText: 'الإيميل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        decoration:
+                            const InputDecoration(labelText: 'الموبايل'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _registerPassword,
+                        obscureText: true,
+                        decoration:
+                            const InputDecoration(labelText: 'الباسورد'),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title:
+                            const Text('أوافق على استلام العروض على الإيميل'),
+                        value: _marketing,
+                        onChanged: (value) {
+                          setState(() => _marketing = value ?? false);
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: _busy ? null : _register,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('إنشاء حساب'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

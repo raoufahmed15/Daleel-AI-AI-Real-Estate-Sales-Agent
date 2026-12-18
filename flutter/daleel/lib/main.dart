@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/providers.dart';
 import 'core/shell.dart';
+import 'features/account/account_screen.dart';
 import 'core/theme.dart';
 
 Future<void> main() async {
@@ -49,7 +50,25 @@ class DaleelApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const AppShell(),
+      home: Consumer(
+        builder: (context, ref, _) {
+          final customerToken = ref.watch(customerTokenProvider);
+          final staffToken = ref.watch(staffTokenProvider);
+          if (customerToken == null && staffToken == null) {
+            return const Scaffold(
+              body: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: AccountAuthGate(),
+                  ),
+                ),
+              ),
+            );
+          }
+          return const AppShell();
+        },
+      ),
     );
   }
 }
