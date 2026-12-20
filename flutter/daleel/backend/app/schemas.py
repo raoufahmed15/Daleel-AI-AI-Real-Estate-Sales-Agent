@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LeadStatus = Literal["new", "contacted", "qualified", "viewing_scheduled", "negotiation", "won", "lost"]
 Priority = Literal["low", "medium", "high"]
-PropertyType = Literal["apartment", "villa", "townhouse", "duplex", "studio", "penthouse", "chalet", "office"]
+PropertyType = Literal["apartment", "villa", "townhouse", "duplex", "studio", "penthouse", "chalet", "office", "land"]
+PropertyMarket = Literal["sale", "rent", "land"]
 Timeline = Literal["immediate", "1_3_months", "3_6_months", "6_12_months", "over_12_months"]
 Consent = Literal["unknown", "granted", "denied"]
 Availability = Literal["available", "reserved", "sold"]
@@ -158,6 +159,7 @@ class PropertyBase(BaseModel):
     code: str | None = Field(None, max_length=30)
     title: str = Field(..., min_length=1, max_length=160)
     property_type: PropertyType
+    market: PropertyMarket = "sale"
     location: str = Field(..., min_length=1, max_length=120)
     area_sqm: float | None = Field(None, gt=0)
     bedrooms: int | None = Field(None, ge=0, le=20)
@@ -181,6 +183,7 @@ class PropertyCreate(PropertyBase):
 class PropertyUpdate(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=160)
     property_type: PropertyType | None = None
+    market: PropertyMarket | None = None
     location: str | None = Field(None, min_length=1, max_length=120)
     area_sqm: float | None = Field(None, gt=0)
     bedrooms: int | None = Field(None, ge=0, le=20)
@@ -200,6 +203,7 @@ class PropertyOut(ORM):
     code: str
     title: str
     property_type: str
+    market: str
     location: str
     area_sqm: float | None
     bedrooms: int | None

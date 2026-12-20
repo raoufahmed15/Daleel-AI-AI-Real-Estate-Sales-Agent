@@ -21,7 +21,13 @@ class Lead {
         nextSteps = j['next_steps'] as String?;
   final int id;
   final String name;
-  final String? phone, email, preferredLocation, propertyType, purchaseTimeline, conversationSummary, nextSteps;
+  final String? phone,
+      email,
+      preferredLocation,
+      propertyType,
+      purchaseTimeline,
+      conversationSummary,
+      nextSteps;
   final String status, priority, consentStatus;
   final int? budget, downPayment, monthlyInstallment;
   final bool optedOut;
@@ -33,6 +39,7 @@ class Property {
         code = j['code'] as String,
         title = j['title'] as String,
         propertyType = j['property_type'] as String,
+        market = j['market'] as String? ?? 'sale',
         location = j['location'] as String,
         areaSqm = _d(j['area_sqm']),
         bedrooms = _i(j['bedrooms']),
@@ -42,7 +49,7 @@ class Property {
         paymentPlan = j['payment_plan'] as String?,
         description = j['description'] as String?;
   final int id;
-  final String code, title, propertyType, location, availability;
+  final String code, title, propertyType, market, location, availability;
   final double? areaSqm;
   final int? bedrooms, price;
   final String? deliveryDate, paymentPlan, description;
@@ -113,9 +120,15 @@ class Crm {
       : lead = Lead.fromJson(j['lead'] as Map<String, dynamic>),
         qualificationComplete = j['qualification_complete'] as bool,
         missing = (j['missing_qualification'] as List).cast<String>(),
-        activities = (j['activities'] as List).map((e) => Activity.fromJson(e as Map<String, dynamic>)).toList(),
-        bookings = (j['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList(),
-        handoffs = (j['handoffs'] as List).map((e) => Handoff.fromJson(e as Map<String, dynamic>)).toList(),
+        activities = (j['activities'] as List)
+            .map((e) => Activity.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        bookings = (j['bookings'] as List)
+            .map((e) => Booking.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        handoffs = (j['handoffs'] as List)
+            .map((e) => Handoff.fromJson(e as Map<String, dynamic>))
+            .toList(),
         openHandoffStatus = j['open_handoff_status'] as String?;
   final Lead lead;
   final bool qualificationComplete;

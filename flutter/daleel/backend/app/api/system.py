@@ -16,6 +16,7 @@ from ..integrations.contracts import (
     TtsRequest,
 )
 from ..services import dashboard
+from ..security import require_admin, require_staff
 from .deps import get_db
 
 router = APIRouter(prefix="/api", tags=["System & Integrations"])
@@ -46,18 +47,18 @@ def health(request: Request, db: Session = Depends(get_db)):
             "version": config.APP_VERSION}
 
 
-@router.get("/dashboard")
+@router.get("/dashboard", dependencies=[Depends(require_staff)])
 def dashboard_metrics(db: Session = Depends(get_db)):
     return dashboard.metrics(db)
 
 
-@router.get("/integrations")
+@router.get("/integrations", dependencies=[Depends(require_admin)])
 def integrations(request: Request):
     return {"modules": _module_info(request.app.state.registry),
             "note": "These modules are built separately. Unintegrated modules never return invented results."}
 
 
-@router.get("/settings")
+@router.get("/settings", dependencies=[Depends(require_admin)])
 def settings(request: Request, db: Session = Depends(get_db)):
     engine = request.app.state.engine
     try:
@@ -85,36 +86,36 @@ def _dispatch(request: Request, name: str, payload):
     return MODULES[name]["response"].model_validate(result)
 
 
-@router.post("/integrations/recommendation-engine/query")
+@router.post("/integrations/recommendation-engine/query", dependencies=[Depends(require_admin)])
 def recommend(body: RecommendationRequest, request: Request):
     return _dispatch(request, "recommendation_engine", body)
 
 
-@router.post("/integrations/lead-scoring/score")
+@router.post("/integrations/lead-scoring/score", dependencies=[Depends(require_admin)])
 def score(body: LeadScoringRequest, request: Request):
     return _dispatch(request, "lead_scoring", body)
 
 
-@router.post("/integrations/rag/query")
+@router.post("/integrations/rag/query", dependencies=[Depends(require_admin)])
 def rag(body: RagRequest, request: Request):
     return _dispatch(request, "rag", body)
 
 
-@router.post("/integrations/stt/transcribe")
+@router.post("/integrations/stt/transcribe", dependencies=[Depends(require_admin)])
 def transcribe(body: SttRequest, request: Request):
     return _dispatch(request, "stt", body)
 
 
-@router.post("/integrations/tts/speak")
+@router.post("/integrations/tts/speak", dependencies=[Depends(require_admin)])
 def speak(body: TtsRequest, request: Request):
     return _dispatch(request, "tts", body)
 
 
-@router.post("/integrations/ocr/extract")
+@router.post("/integrations/ocr/extract", dependencies=[Depends(require_admin)])
 def extract_document(body: OcrRequest, request: Request):
     return _dispatch(request, "ocr", body)
 
 
-@router.post("/integrations/llm-agent/chat")
+@router.post("/integrations/llm-agent/chat", dependencies=[Depends(require_admin)])
 def chat_with_agent(body: LlmAgentRequest, request: Request):
     return _dispatch(request, "llm_agent", body)

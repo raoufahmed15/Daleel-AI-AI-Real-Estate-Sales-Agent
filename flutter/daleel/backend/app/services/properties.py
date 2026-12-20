@@ -8,8 +8,10 @@ from .common import get_property
 
 def search(db: Session, q=None, property_type=None, location=None, min_price=None, max_price=None,
            min_bedrooms=None, max_bedrooms=None, min_area=None, max_area=None, availability=None,
-           sort="id", limit=50, offset=0):
+           sort="id", limit=50, offset=0, market=None):
     stmt = select(Property)
+    if market:
+        stmt = stmt.where(Property.market == market)
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Property.title.ilike(like), Property.code.ilike(like), Property.location.ilike(like)))

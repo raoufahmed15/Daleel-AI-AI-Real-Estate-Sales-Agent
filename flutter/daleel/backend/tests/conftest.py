@@ -18,7 +18,7 @@ def app():
 
 @pytest.fixture()
 def client(app):
-    return TestClient(app)
+    return make_admin_client(app)
 
 
 @pytest.fixture()
@@ -26,7 +26,32 @@ def seeded(app):
     from app.seed import seed_database
     with app.state.session_factory() as db:
         seed_database(db)
+    return make_admin_client(app)
+
+
+@pytest.fixture()
+def public_client(app):
     return TestClient(app)
+
+
+def make_admin_client(app):
+    from app.models import Account
+    from app.security import hash_password, issue_session
+
+    with app.state.session_factory() as db:
+        account = Account(
+            email="admin@example.test",
+            full_name="Test Admin",
+            password_hash=hash_password("test-password-123"),
+            role="admin",
+        )
+        db.add(account)
+        db.flush()
+        token, _ = issue_session(db, account)
+        db.commit()
+    result = TestClient(app)
+    result.headers["Authorization"] = f"Bearer {token}"
+    return result
 
 
 def tomorrow_at(hour=10):

@@ -129,6 +129,26 @@ def open_conversation(db: Session, lead_id: int, channel: str, registry) -> Conv
     return conv
 
 
+def open_guest_chat(db: Session, text: str, registry) -> Conversation:
+    lead = Lead(name="Website visitor", source="direct", channel="web_chat")
+    db.add(lead)
+    db.flush()
+    conv = Conversation(lead_id=lead.id, channel="web_chat")
+    db.add(conv)
+    db.flush()
+    _add(db, conv, "system", IDENTITY)
+    _add(db, conv, "assistant", WELCOME, gaps=_empty_slots(registry))
+    _add(db, conv, "user", text)
+    reply, citations, gaps, actions = _decide(db, conv, lead, text, registry)
+    _add(db, conv, "assistant", reply, citations=citations, gaps=gaps)
+    for kind, desc in actions:
+        log_activity(db, lead.id, kind, desc, actor="agent")
+    lead.conversation_summary = reply[:500]
+    db.flush()
+    db.refresh(conv)
+    return conv
+
+
 def _empty_slots(registry) -> list[str]:
     from ..integrations.contracts import MODULES
     return [name for name in MODULES if registry.status(name) != "integrated"]

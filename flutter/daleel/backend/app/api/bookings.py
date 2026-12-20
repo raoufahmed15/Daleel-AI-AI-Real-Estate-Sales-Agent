@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .. import schemas as s
+from ..security import require_staff
 from ..services import bookings as svc
 from .deps import get_db
 
-router = APIRouter(prefix="/api/bookings", tags=["Simulated Bookings"])
+router = APIRouter(prefix="/api/bookings", tags=["Simulated Bookings"], dependencies=[Depends(require_staff)])
 
 
 @router.get("/slots", response_model=list[s.Slot])

@@ -6,10 +6,12 @@ import 'api_client.dart';
 import 'l10n.dart';
 import 'theme.dart';
 
-String fmtMoney(BuildContext c, num? v) =>
-    v == null ? c.tr('not_provided') : '${NumberFormat.decimalPattern().format(v)} ${c.tr('egp')}';
+String fmtMoney(BuildContext c, num? v) => v == null
+    ? c.tr('not_provided')
+    : '${NumberFormat.decimalPattern().format(v)} ${c.tr('egp')}';
 String fmtDate(DateTime d) => DateFormat('yyyy-MM-dd HH:mm').format(d);
-String orNotProvided(BuildContext c, Object? v) => (v == null || v.toString().isEmpty) ? c.tr('not_provided') : v.toString();
+String orNotProvided(BuildContext c, Object? v) =>
+    (v == null || v.toString().isEmpty) ? c.tr('not_provided') : v.toString();
 
 void snack(BuildContext c, String msg, {bool error = false}) {
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(
@@ -19,7 +21,8 @@ void snack(BuildContext c, String msg, {bool error = false}) {
 }
 
 /// Runs an API action, shows success/error feedback, returns true on success.
-Future<bool> runAction(BuildContext c, Future<dynamic> Function() action, {String? ok}) async {
+Future<bool> runAction(BuildContext c, Future<dynamic> Function() action,
+    {String? ok}) async {
   try {
     await action();
     if (ok != null && c.mounted) snack(c, ok);
@@ -38,8 +41,10 @@ Future<bool> confirm(BuildContext c, String message) async {
     builder: (_) => AlertDialog(
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.tr('no'))),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(c.tr('yes'))),
+        TextButton(
+            onPressed: () => Navigator.pop(c, false), child: Text(c.tr('no'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(c, true), child: Text(c.tr('yes'))),
       ],
     ),
   );
@@ -68,12 +73,16 @@ class ErrorView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.cloud_off, size: 48, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.cloud_off,
+                size: 48, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(context.tr('retry'))),
+              FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.tr('retry'))),
             ],
           ]),
         ),
@@ -88,7 +97,9 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = statusColor(value);
     return Chip(
-      label: Text(label ?? context.tr(value), style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label ?? context.tr(value),
+          style:
+              TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
       side: BorderSide(color: c.withValues(alpha: .5)),
       backgroundColor: c.withValues(alpha: .08),
       visualDensity: VisualDensity.compact,
@@ -106,9 +117,12 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+              Expanded(
+                  child: Text(title,
+                      style: Theme.of(context).textTheme.titleMedium)),
               if (trailing != null) trailing!,
             ]),
             const SizedBox(height: 12),
@@ -119,7 +133,8 @@ class SectionCard extends StatelessWidget {
 }
 
 class MetricCard extends StatelessWidget {
-  const MetricCard({required this.label, required this.value, required this.icon});
+  const MetricCard(
+      {required this.label, required this.value, required this.icon});
   final String label, value;
   final IconData icon;
   @override
@@ -128,7 +143,8 @@ class MetricCard extends StatelessWidget {
         child: Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 8),
               Text(value, style: Theme.of(context).textTheme.headlineMedium),
@@ -147,7 +163,9 @@ class InfoRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 150, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+          SizedBox(
+              width: 150,
+              child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
           Expanded(child: Text(value)),
         ]),
       );
@@ -163,8 +181,15 @@ class Banner2 extends StatelessWidget {
     final c = color ?? Colors.amber.shade800;
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: c.withValues(alpha: .1), border: Border.all(color: c.withValues(alpha: .5)), borderRadius: BorderRadius.circular(8)),
-      child: Row(children: [Icon(icon, color: c), const SizedBox(width: 8), Expanded(child: Text(text))]),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: .1),
+          border: Border.all(color: c.withValues(alpha: .5)),
+          borderRadius: BorderRadius.circular(8)),
+      child: Row(children: [
+        Icon(icon, color: c),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text))
+      ]),
     );
   }
 }
@@ -177,7 +202,9 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
+          Expanded(
+              child: Text(title,
+                  style: Theme.of(context).textTheme.headlineSmall)),
           ...actions,
         ]),
       );
@@ -185,7 +212,12 @@ class PageHeader extends StatelessWidget {
 
 /// Dropdown whose value may be null ("-").
 class NullableDropdown extends StatelessWidget {
-  const NullableDropdown({required this.label, required this.value, required this.options, required this.onChanged, this.allowNull = true});
+  const NullableDropdown(
+      {required this.label,
+      required this.value,
+      required this.options,
+      required this.onChanged,
+      this.allowNull = true});
   final String label;
   final String? value;
   final List<String> options;
@@ -197,8 +229,10 @@ class NullableDropdown extends StatelessWidget {
         decoration: InputDecoration(labelText: label),
         isExpanded: true,
         items: [
-          if (allowNull) const DropdownMenuItem<String?>(value: null, child: Text('-')),
-          ...options.map((o) => DropdownMenuItem<String?>(value: o, child: Text(context.tr(o)))),
+          if (allowNull)
+            const DropdownMenuItem<String?>(value: null, child: Text('-')),
+          ...options.map((o) =>
+              DropdownMenuItem<String?>(value: o, child: Text(context.tr(o)))),
         ],
         onChanged: onChanged,
       );
@@ -213,10 +247,42 @@ String? Function(String?) intValidator(BuildContext c) => (v) {
 int? parseInt(String s) => s.trim().isEmpty ? null : int.tryParse(s.trim());
 String? nullIfEmpty(String s) => s.trim().isEmpty ? null : s.trim();
 
-const kPropertyTypes = ['apartment', 'villa', 'townhouse', 'duplex', 'studio', 'penthouse', 'chalet', 'office'];
-const kTimelines = ['immediate', '1_3_months', '3_6_months', '6_12_months', 'over_12_months'];
-const kLeadStatuses = ['new', 'contacted', 'qualified', 'viewing_scheduled', 'negotiation', 'won', 'lost'];
+const kPropertyTypes = [
+  'apartment',
+  'villa',
+  'townhouse',
+  'duplex',
+  'studio',
+  'penthouse',
+  'chalet',
+  'office',
+  'land'
+];
+const kTimelines = [
+  'immediate',
+  '1_3_months',
+  '3_6_months',
+  '6_12_months',
+  'over_12_months'
+];
+const kLeadStatuses = [
+  'new',
+  'contacted',
+  'qualified',
+  'viewing_scheduled',
+  'negotiation',
+  'won',
+  'lost'
+];
 const kPriorities = ['low', 'medium', 'high'];
 const kAvailability = ['available', 'reserved', 'sold'];
-const kHandoffCategories = ['hot_lead', 'complaint', 'conflicting_commercial_info', 'discount_request', 'legal_dispute', 'data_deletion_request', 'other'];
+const kHandoffCategories = [
+  'hot_lead',
+  'complaint',
+  'conflicting_commercial_info',
+  'discount_request',
+  'legal_dispute',
+  'data_deletion_request',
+  'other'
+];
 const kHandoffStatuses = ['open', 'in_review', 'resolved', 'dismissed'];

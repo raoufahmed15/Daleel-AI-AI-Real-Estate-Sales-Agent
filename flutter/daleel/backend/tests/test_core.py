@@ -4,7 +4,7 @@ from app.main import create_app
 from app.models import Lead, Property
 from app.seed import seed_database
 from fastapi.testclient import TestClient
-from .conftest import mk_lead, mk_prop, tomorrow_at
+from .conftest import make_admin_client, mk_lead, mk_prop, tomorrow_at
 
 
 # ---- DB init & seeding -------------------------------------------------------
@@ -335,7 +335,7 @@ def test_excluded_modules_report_not_integrated(client):
 
 def test_startup_is_empty_by_default_and_extension_hook_is_ready():
     a = create_app("sqlite://")
-    c = TestClient(a)
+    c = make_admin_client(a)
     assert c.get("/api/health").json()["status"] == "ok"
     assert c.get("/api/leads").json()["total"] == 0
     assert c.get("/api/properties").json()["total"] == 0
@@ -343,7 +343,7 @@ def test_startup_is_empty_by_default_and_extension_hook_is_ready():
 
 def test_explicit_auto_seed_remains_opt_in():
     a = create_app("sqlite://", auto_seed=True)
-    assert TestClient(a).get("/api/leads").json()["total"] == 30
+    assert make_admin_client(a).get("/api/leads").json()["total"] == 30
 
 
 def test_registry_contract_when_module_is_registered(app, client):

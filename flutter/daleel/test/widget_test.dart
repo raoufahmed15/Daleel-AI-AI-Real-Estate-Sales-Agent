@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:daleel_ai/core/auth.dart';
 import 'package:daleel_ai/core/providers.dart';
 import 'package:daleel_ai/core/models.dart';
 import 'package:daleel_ai/features/conversations/conversation_screen.dart';
+import 'package:daleel_ai/features/customer/customer_screens.dart';
 import 'package:daleel_ai/main.dart';
 
 void main() {
@@ -18,6 +20,16 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          localeProvider.overrideWith((ref) => const Locale('en')),
+          authRestoreProvider.overrideWith((ref) async => AuthSnapshot(
+                status: AuthStatus.signedIn,
+                account: const AccountSession(
+                  id: 1,
+                  email: 'staff@example.test',
+                  fullName: 'Test Staff',
+                  role: 'staff',
+                ),
+              )),
           dashboardProvider.overrideWith(
             (ref) async => {
               'calculated': {
@@ -61,6 +73,16 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          localeProvider.overrideWith((ref) => const Locale('en')),
+          authRestoreProvider.overrideWith((ref) async => AuthSnapshot(
+                status: AuthStatus.signedIn,
+                account: const AccountSession(
+                  id: 1,
+                  email: 'staff@example.test',
+                  fullName: 'Test Staff',
+                  role: 'staff',
+                ),
+              )),
           dashboardProvider.overrideWith(
             (ref) async => {
               'calculated': {
@@ -91,6 +113,46 @@ void main() {
     expect(find.text('Add a lead first to start a sandbox conversation.'),
         findsOneWidget);
     expect(find.text('New lead'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('visitor starts on public home and can browse markets',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localeProvider.overrideWith((ref) => const Locale('en')),
+          authRestoreProvider.overrideWith(
+              (ref) async => const AuthSnapshot(status: AuthStatus.guest)),
+          marketPropertiesProvider('sale').overrideWith(
+            (ref) async => PageResult<Property>([], 0),
+          ),
+          catalogPropertiesProvider((
+            market: 'rent',
+            query: '',
+            location: null,
+            propertyType: null,
+            minPrice: null,
+            maxPrice: null,
+            minBedrooms: null,
+            sort: 'id',
+          )).overrideWith((ref) async => PageResult<Property>([], 0)),
+        ],
+        child: const DaleelApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Find a place to call home'), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(find.text('Rent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Properties for rent'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

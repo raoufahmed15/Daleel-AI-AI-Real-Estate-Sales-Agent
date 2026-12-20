@@ -3,9 +3,10 @@ from sqlalchemy.orm import Session
 
 from .. import schemas as s
 from ..services import consent, crm, followups, leads
+from ..security import require_staff
 from .deps import get_db
 
-router = APIRouter(prefix="/api/leads", tags=["Leads & CRM"])
+router = APIRouter(prefix="/api/leads", tags=["Leads & CRM"], dependencies=[Depends(require_staff)])
 
 
 @router.get("", response_model=s.Page)

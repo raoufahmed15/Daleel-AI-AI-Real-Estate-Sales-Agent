@@ -35,6 +35,21 @@ flutter run -d chrome
 
 To run on the Android emulator instead, use `flutter run -d emulator-5554`. The app is configured to reach the backend through the emulator host at `10.0.2.2:8000`.
 
+## Accounts and access
+
+The app opens in Arabic on the public property-browsing experience. Visitors can browse sale, rent, and land listings and send one chat message; customer registration/sign-in unlocks property details, favorites, viewing requests, account settings, customer requests, and support. Staff sign in through the staff entry point, while administrators also see integration and settings pages. Temporary staff accounts must change their password before accessing staff pages.
+
+To create the initial administrator on a new local database, set both variables in the backend PowerShell session before starting Uvicorn:
+
+```powershell
+$env:DALEEL_BOOTSTRAP_ADMIN_EMAIL = "admin@example.test"
+$env:DALEEL_BOOTSTRAP_ADMIN_PASSWORD = "<choose-a-unique-password-of-at-least-12-characters>"
+```
+
+The bootstrap runs only when that email does not already exist. Keep the password private and do not commit it. The Flutter app stores account and visitor-chat tokens using platform secure storage so a visitor can claim their conversation after registration or sign-in.
+
+This local implementation does not provide email verification, CAPTCHA, password recovery, project/unit media, or 3D/360-degree tours. Property imagery and project content are not fabricated. Booking and chat behavior remains local/simulated unless a separately configured adapter is available; model adapter contracts and registration were not replaced.
+
 ## Local model and data extension points
 
 The Integrations screen and FastAPI expose typed, opt-in endpoints for the modules below. Each returns `501 not_implemented` until an adapter is registered; an adapter that is present but missing its local files/configuration can raise `ModuleNotConfigured` for an explicit `503 not_configured`. No mock AI answers or model weights are included.

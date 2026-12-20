@@ -5,11 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
 from . import config
-from .api import bookings, conversations, guardrails, handoffs, leads, properties, system
+from .api import auth, bookings, conversations, customer, guardrails, handoffs, leads, properties, public_chat, system
 from .database import init_db, make_engine, make_session_factory
 from .errors import install_handlers
 from .integrations.contracts import ModuleRegistry
 from .models import Lead
+from .security import bootstrap_admin
 
 
 def create_app(database_url: str | None = None, auto_seed: bool | None = None) -> FastAPI:
@@ -23,6 +24,11 @@ def create_app(database_url: str | None = None, auto_seed: bool | None = None) -
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
     app.state.registry = ModuleRegistry()
+    bootstrap_admin(
+        app.state.session_factory,
+        config.BOOTSTRAP_ADMIN_EMAIL,
+        config.BOOTSTRAP_ADMIN_PASSWORD,
+    )
 
     if config.AUTO_SEED if auto_seed is None else auto_seed:
         from .seed import seed_database
@@ -39,8 +45,8 @@ def create_app(database_url: str | None = None, auto_seed: bool | None = None) -
     else:
         ext.register(app.state.registry)
 
-    for r in (system.router, leads.router, properties.router, bookings.router, handoffs.router,
-              conversations.router, guardrails.router):
+    for r in (auth.router, customer.router, public_chat.router, system.router, leads.router, properties.router,
+              bookings.router, handoffs.router, conversations.router, guardrails.router):
         app.include_router(r)
     return app
 

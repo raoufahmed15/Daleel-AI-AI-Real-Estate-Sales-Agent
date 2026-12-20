@@ -2,10 +2,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .. import schemas as s
+from ..security import require_admin
 from ..services import guardrails as svc
 from .deps import get_db
 
-router = APIRouter(prefix="/api/guardrails", tags=["Guardrails"])
+router = APIRouter(prefix="/api/guardrails", tags=["Guardrails"], dependencies=[Depends(require_admin)])
 
 
 @router.get("/discount-bands", response_model=list[s.DiscountBandOut])

@@ -45,10 +45,11 @@ def slots_for(db: Session, property_id: int, day: date, lead_id: int | None = No
     return out
 
 
-def create(db: Session, data) -> Booking:
+def create(db: Session, data, require_consent: bool = True) -> Booking:
     lead = get_lead(db, data.lead_id)
     prop = get_property(db, data.property_id)
-    assert_can_contact(lead)  # booking confirmations are simulated outbound actions
+    if require_consent:
+        assert_can_contact(lead)  # booking confirmations are simulated outbound actions
     start = data.start.replace(second=0, microsecond=0, tzinfo=None)
     if start.hour not in SLOT_HOURS or start.minute != 0:
         raise AppError(422, "invalid_slot", "Start must be an hourly slot between 10:00 and 16:00")
