@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 
+from .auth import current_customer
 from .deps import get_db
 
 
@@ -368,7 +369,13 @@ def slots(project_id: str | None = None, db=Depends(get_db)):
 
 
 @router.get("/favorites/{customer_id}")
-def favorites(customer_id: str, db=Depends(get_db)):
+def favorites(
+    customer_id: str,
+    authenticated_customer: str = Depends(current_customer),
+    db=Depends(get_db),
+):
+    if customer_id != authenticated_customer:
+        raise HTTPException(status_code=403, detail="Forbidden")
     rows = db.execute(text("""
         SELECT u.*, ut.name_ar AS unit_type_name,
                p.id AS project_id, p.name_ar AS project_name,
@@ -386,11 +393,17 @@ def favorites(customer_id: str, db=Depends(get_db)):
 
 
 @router.post("/favorites")
-def add_favorite(body: dict, db=Depends(get_db)):
+def add_favorite(
+    body: dict,
+    authenticated_customer: str = Depends(current_customer),
+    db=Depends(get_db),
+):
     customer_id = body.get("customer_id")
     unit_id = body.get("unit_id")
     if not customer_id or not unit_id:
         return {"detail": "customer_id and unit_id are required"}
+    if customer_id != authenticated_customer:
+        raise HTTPException(status_code=403, detail="Forbidden")
     exists = db.execute(text("""
         SELECT 1 FROM favorite
         WHERE customer_id = :customer_id AND unit_id = :unit_id
@@ -405,7 +418,14 @@ def add_favorite(body: dict, db=Depends(get_db)):
 
 
 @router.delete("/favorites")
-def remove_favorite(customer_id: str, unit_id: str, db=Depends(get_db)):
+def remove_favorite(
+    customer_id: str,
+    unit_id: str,
+    authenticated_customer: str = Depends(current_customer),
+    db=Depends(get_db),
+):
+    if customer_id != authenticated_customer:
+        raise HTTPException(status_code=403, detail="Forbidden")
     db.execute(text("""
         DELETE FROM favorite
         WHERE customer_id = :customer_id AND unit_id = :unit_id
@@ -415,7 +435,13 @@ def remove_favorite(customer_id: str, unit_id: str, db=Depends(get_db)):
 
 
 @router.get("/support/{customer_id}")
-def support(customer_id: str, db=Depends(get_db)):
+def support(
+    customer_id: str,
+    authenticated_customer: str = Depends(current_customer),
+    db=Depends(get_db),
+):
+    if customer_id != authenticated_customer:
+        raise HTTPException(status_code=403, detail="Forbidden")
     threads = db.execute(text("""
         SELECT * FROM support_thread
         WHERE customer_id = :customer_id
@@ -435,29 +461,10 @@ def support(customer_id: str, db=Depends(get_db)):
 
 
 @router.get("/account/current")
-def account_current(db=Depends(get_db)):
-    support = db.execute(text("""
-        SELECT customer_id FROM support_thread
-        WHERE customer_id IS NOT NULL
-        ORDER BY created_at DESC
-        LIMIT 1
-    """)).fetchone()
-    customer_id = support._mapping["customer_id"] if support else None
-    if customer_id is None:
-        lead = db.execute(text("""
-            SELECT customer_id FROM lead
-            WHERE customer_id IS NOT NULL
-            ORDER BY created_at DESC
-            LIMIT 1
-        """)).fetchone()
-        customer_id = lead._mapping["customer_id"] if lead else None
-    if customer_id is None:
-        return {
-            "customer_id": None,
-            "lead": None,
-            "favorites": [],
-            "viewings": [],
-        }
+def account_current(
+    customer_id: str = Depends(current_customer),
+    db=Depends(get_db),
+):
     lead = db.execute(text("""
         SELECT l.*, p.name_ar AS project_name
         FROM lead l
@@ -500,19 +507,27 @@ def account_current(db=Depends(get_db)):
 
 
 @router.get("/requests")
-def requests(db=Depends(get_db)):
+def requests(customer_id: str = Depends(current_customer), db=Depends(get_db)):
     rows = db.execute(text("""
         SELECT pr.*, COUNT(prl.unit_id) AS unit_count
         FROM price_request pr
         LEFT JOIN price_request_line prl ON prl.request_id = pr.id
+        WHERE pr.customer_id = :customer_id
         GROUP BY pr.id
         ORDER BY pr.created_at DESC
-    """)).fetchall()
+    """), {"customer_id": customer_id}).fetchall()
     return [_row_dict(row) for row in rows]
 
 
 @router.post("/support/{customer_id}/message")
-def send_support_message(customer_id: str, body: dict, db=Depends(get_db)):
+def send_support_message(
+    customer_id: str,
+    body: dict,
+    authenticated_customer: str = Depends(current_customer),
+    db=Depends(get_db),
+):
+    if customer_id != authenticated_customer:
+        raise HTTPException(status_code=403, detail="Forbidden")
     text_value = str(body.get("text", "")).strip()
     if not text_value:
         return {"detail": "text is required"}

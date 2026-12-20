@@ -210,6 +210,16 @@ class Repository {
       }) as Json;
   Future<Json> staffMe(String token) async =>
       await api.get('/api/staff/auth/me', authorization: token) as Json;
+  Future<Json> changeStaffPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async =>
+      await api.post('/api/staff/auth/password', body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      }) as Json;
+  Future<Json> logoutStaff(String token) async =>
+      await api.post('/api/staff/auth/logout', authorization: token) as Json;
   Future<Json> catalogProject(String projectId) async =>
       await api.get('/api/catalog/projects/$projectId') as Json;
   Future<Json> recommendationHome() async =>

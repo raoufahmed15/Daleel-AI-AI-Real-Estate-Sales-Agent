@@ -16,6 +16,7 @@ from ..integrations.contracts import (
     TtsRequest,
 )
 from ..services import dashboard
+from .auth import active_staff, admin_staff
 from .deps import get_db
 
 router = APIRouter(prefix="/api", tags=["System & Integrations"])
@@ -48,18 +49,25 @@ def health(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/dashboard")
-def dashboard_metrics(db: Session = Depends(get_db)):
+def dashboard_metrics(
+    db: Session = Depends(get_db),
+    staff=Depends(active_staff),
+):
     return dashboard.metrics(db)
 
 
 @router.get("/integrations")
-def integrations(request: Request):
+def integrations(request: Request, staff=Depends(admin_staff)):
     return {"modules": _module_info(request.app.state.registry),
             "note": "These modules are built separately. Unintegrated modules never return invented results."}
 
 
 @router.get("/settings")
-def settings(request: Request, db: Session = Depends(get_db)):
+def settings(
+    request: Request,
+    db: Session = Depends(get_db),
+    staff=Depends(admin_staff),
+):
     engine = request.app.state.engine
     try:
         db.execute(text("SELECT 1"))
@@ -87,27 +95,43 @@ def _dispatch(request: Request, name: str, payload):
 
 
 @router.post("/integrations/recommendation-engine/query")
-def recommend(body: RecommendationRequest, request: Request):
+def recommend(
+    body: RecommendationRequest,
+    request: Request,
+    staff=Depends(admin_staff),
+):
     return _dispatch(request, "recommendation_engine", body)
 
 
 @router.post("/integrations/lead-scoring/score")
-def score(body: LeadScoringRequest, request: Request):
+def score(
+    body: LeadScoringRequest,
+    request: Request,
+    staff=Depends(admin_staff),
+):
     return _dispatch(request, "lead_scoring", body)
 
 
 @router.post("/integrations/rag/query")
-def rag(body: RagRequest, request: Request):
+def rag(body: RagRequest, request: Request, staff=Depends(admin_staff)):
     return _dispatch(request, "rag", body)
 
 
 @router.post("/integrations/stt/transcribe")
-def transcribe(body: SttRequest, request: Request):
+def transcribe(
+    body: SttRequest,
+    request: Request,
+    staff=Depends(admin_staff),
+):
     return _dispatch(request, "stt", body)
 
 
 @router.post("/integrations/tts/speak")
-def speak(body: TtsRequest, request: Request):
+def speak(
+    body: TtsRequest,
+    request: Request,
+    staff=Depends(admin_staff),
+):
     return _dispatch(request, "tts", body)
 
 
@@ -116,6 +140,7 @@ def extract_document(
     request: Request,
     file: UploadFile = File(...),
     content_type: str = Form(...),
+    staff=Depends(admin_staff),
 ):
     supported_types = {
         ".jpg": "image/jpeg",
@@ -146,5 +171,9 @@ def extract_document(
 
 
 @router.post("/integrations/llm-agent/chat")
-def chat_with_agent(body: LlmAgentRequest, request: Request):
+def chat_with_agent(
+    body: LlmAgentRequest,
+    request: Request,
+    staff=Depends(admin_staff),
+):
     return _dispatch(request, "llm_agent", body)

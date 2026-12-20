@@ -24,20 +24,30 @@ final baseUrlProvider = StateProvider<String>((ref) => defaultBaseUrl());
 final ragBaseUrlProvider = StateProvider<String>((ref) => defaultRagBaseUrl());
 final customerTokenProvider = StateProvider<String?>((ref) => null);
 final staffTokenProvider = StateProvider<String?>((ref) => null);
-final apiProvider =
-    Provider<ApiClient>((ref) => ApiClient(ref.watch(baseUrlProvider)));
+final apiProvider = Provider<ApiClient>((ref) => ApiClient(
+      ref.watch(baseUrlProvider),
+      authorization:
+          ref.watch(staffTokenProvider) ?? ref.watch(customerTokenProvider),
+    ));
 final ragApiProvider = Provider<ApiClient>((ref) => ApiClient(
       ref.watch(ragBaseUrlProvider),
       timeout: const Duration(seconds: 150),
+      authorization:
+          ref.watch(staffTokenProvider) ?? ref.watch(customerTokenProvider),
     ));
 final repoProvider = Provider<Repository>(
     (ref) => Repository(ref.watch(apiProvider), ref.watch(ragApiProvider)));
 final localeProvider = StateProvider<Locale>((ref) => const Locale('ar'));
 final navIndexProvider = StateProvider<int>((ref) {
-  final token = ref.watch(customerTokenProvider);
-  final staffToken = ref.watch(staffTokenProvider);
-  return token == null && staffToken == null ? 9 : 1;
+  return 1;
 });
+
+final staffProfileProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>(
+        (ref, token) => ref.watch(repoProvider).staffMe(token));
+final customerProfileProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>(
+        (ref, token) => ref.watch(repoProvider).customerMe(token));
 
 final dashboardProvider =
     FutureProvider.autoDispose((ref) => ref.watch(repoProvider).dashboard());

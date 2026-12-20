@@ -1,10 +1,10 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.main import create_app
 from app.models import Lead, Property
 from app.seed import seed_database
 from fastapi.testclient import TestClient
-from .conftest import mk_lead, mk_prop, tomorrow_at
+from .conftest import _session_for, mk_lead, mk_prop, tomorrow_at
 
 
 # ---- DB init & seeding -------------------------------------------------------
@@ -39,6 +39,66 @@ def test_seed_does_not_fabricate_missing_values(seeded):
 def test_health_and_docs(client):
     assert client.get("/api/health").json()["status"] == "ok"
     assert client.get("/docs").status_code == 200
+
+
+def test_page_access_matches_staff_and_admin_roles(app, client):
+    from app.api.auth import _ensure_auth_tables
+
+    anonymous = TestClient(app)
+    assert anonymous.get("/api/health").status_code == 200
+    assert anonymous.get("/api/leads").status_code == 401
+
+    staff_token = _session_for(app, "staff", "test-sales")
+    staff = TestClient(app, headers={"Authorization": f"Bearer {staff_token}"})
+    assert staff.get("/api/dashboard").status_code == 200
+    assert staff.get("/api/settings").status_code == 403
+    assert staff.get("/api/guardrails/discount-bands").status_code == 403
+
+    temporary_token = _session_for(
+        app,
+        "staff",
+        "test-temporary",
+        must_change_password=True,
+    )
+    temporary = TestClient(
+        app,
+        headers={"Authorization": f"Bearer {temporary_token}"},
+    )
+    assert temporary.get("/api/leads").status_code == 403
+
+    customer_token = "test-customer-token"
+    with app.state.session_factory() as db:
+        _ensure_auth_tables(db)
+        db.execute(text("""
+            CREATE TABLE IF NOT EXISTS customer (
+                id TEXT PRIMARY KEY,
+                deleted_at TEXT
+            )
+        """))
+        db.execute(
+            text("""
+                INSERT OR REPLACE INTO customer (id, deleted_at)
+                VALUES ('test-customer', NULL)
+            """)
+        )
+        db.execute(
+            text("""
+                INSERT INTO customer_session
+                    (token, customer_id, created_at, expires_at)
+                VALUES (
+                    :token, 'test-customer', datetime('now'),
+                    datetime('now', '+1 day')
+                )
+            """),
+            {"token": customer_token},
+        )
+        db.commit()
+    customer = TestClient(
+        app,
+        headers={"Authorization": f"Bearer {customer_token}"},
+    )
+    assert customer.get("/api/leads").status_code == 401
+    assert customer.get("/api/catalog/favorites/another-customer").status_code == 403
 
 
 def test_error_envelope(client):
@@ -341,7 +401,8 @@ def test_excluded_modules_report_not_integrated(client):
 
 def test_startup_is_empty_by_default_and_extension_hook_is_ready():
     a = create_app("sqlite://")
-    c = TestClient(a)
+    token = _session_for(a, "admin", "test-startup-admin")
+    c = TestClient(a, headers={"Authorization": f"Bearer {token}"})
     assert c.get("/api/health").json()["status"] == "ok"
     assert c.get("/api/leads").json()["total"] == 0
     assert c.get("/api/properties").json()["total"] == 0
@@ -349,7 +410,9 @@ def test_startup_is_empty_by_default_and_extension_hook_is_ready():
 
 def test_explicit_auto_seed_remains_opt_in():
     a = create_app("sqlite://", auto_seed=True)
-    assert TestClient(a).get("/api/leads").json()["total"] == 30
+    token = _session_for(a, "admin", "test-seeded-admin")
+    client = TestClient(a, headers={"Authorization": f"Bearer {token}"})
+    assert client.get("/api/leads").json()["total"] == 30
 
 
 def test_registry_contract_when_module_is_registered(app, client):

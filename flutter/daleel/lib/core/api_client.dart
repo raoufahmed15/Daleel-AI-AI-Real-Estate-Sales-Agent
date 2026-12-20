@@ -14,9 +14,14 @@ class ApiException implements Exception {
 
 /// Thin HTTP client. No UI or business logic here.
 class ApiClient {
-  ApiClient(this.baseUrl, {this.timeout = const Duration(seconds: 15)});
+  ApiClient(
+    this.baseUrl, {
+    this.timeout = const Duration(seconds: 15),
+    this.authorization,
+  });
   final String baseUrl;
   final Duration timeout;
+  final String? authorization;
   final http.Client _client = http.Client();
 
   Future<dynamic> _parseResponse(http.StreamedResponse streamed) async {
@@ -63,8 +68,9 @@ class ApiClient {
       String? authorization}) async {
     final req = http.Request(method, _uri(path, query));
     req.headers['Content-Type'] = 'application/json';
-    if (authorization != null && authorization.isNotEmpty) {
-      req.headers['Authorization'] = 'Bearer $authorization';
+    final token = authorization ?? this.authorization;
+    if (token != null && token.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
     }
     if (body != null) req.body = jsonEncode(body);
     try {
@@ -91,6 +97,10 @@ class ApiClient {
         bytes,
         filename: filename,
       ));
+    final token = authorization;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
     try {
       return await _parseResponse(await _client.send(request).timeout(timeout));
     } on ApiException {

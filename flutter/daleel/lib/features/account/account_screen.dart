@@ -209,10 +209,17 @@ class _StaffPanelState extends ConsumerState<_StaffPanel> {
   }
 
   Future<void> _logout() async {
+    try {
+      await ref.read(repoProvider).logoutStaff(widget.token);
+    } catch (error) {
+      if (mounted) snack(context, error.toString(), error: true);
+    }
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove('staff_token');
     if (mounted) {
       ref.read(staffTokenProvider.notifier).state = null;
+      ref.invalidate(staffProfileProvider(widget.token));
+      ref.read(navIndexProvider.notifier).state = 1;
     }
   }
 
@@ -253,63 +260,68 @@ class _StaffPanelState extends ConsumerState<_StaffPanel> {
           ),
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 900
-                ? 3
-                : constraints.maxWidth >= 560
-                    ? 2
-                    : 1;
-            final items = [
-              ('الطلبات', Icons.inbox_outlined),
-              ('الدعم الفني', Icons.support_agent),
-              ('المعاينات', Icons.event_available),
-              ('تذكيراتي', Icons.notifications_outlined),
-              ('العملاء', Icons.people_outline),
-              ('الأقرب للشراء', Icons.track_changes),
-              ('الوحدات', Icons.apartment),
-              ('الأسعار', Icons.sell_outlined),
-              ('العروض', Icons.campaign_outlined),
-              if (admin) ('المؤشرات', Icons.analytics_outlined),
-              if (admin) ('المشاريع', Icons.folder_outlined),
-              if (admin) ('الموظفين', Icons.groups_outlined),
-              if (admin) ('المستندات', Icons.description_outlined),
-            ];
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: columns,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: columns == 1 ? 3.2 : 1.7,
-              children: [
-                for (final item in items)
-                  Card(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () {},
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Icon(item.$2,
-                                color: Theme.of(context).colorScheme.primary),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                item.$1,
-                                style: Theme.of(context).textTheme.titleSmall,
+        if (_staff?['must_change_password'] == true)
+          _StaffPasswordChange(
+            onChanged: () {
+              ref.invalidate(staffProfileProvider(widget.token));
+              _load();
+            },
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 900
+                  ? 3
+                  : constraints.maxWidth >= 560
+                      ? 2
+                      : 1;
+              final items = [
+                ('الرئيسية', 1, Icons.dashboard_outlined),
+                ('العملاء', 2, Icons.people_outline),
+                ('الوحدات', 3, Icons.apartment),
+                ('المحادثات', 4, Icons.chat_outlined),
+                ('إدارة العملاء', 5, Icons.account_tree_outlined),
+                ('المعاينات', 6, Icons.event_available_outlined),
+                ('الدعم الفني', 7, Icons.support_agent),
+                if (admin) ('التكاملات', 8, Icons.extension_outlined),
+                if (admin) ('الإعدادات', 10, Icons.settings_outlined),
+              ];
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: columns == 1 ? 3.2 : 1.7,
+                children: [
+                  for (final item in items)
+                    Card(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () =>
+                            ref.read(navIndexProvider.notifier).state = item.$2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(item.$3,
+                                  color: Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  item.$1,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }
@@ -359,7 +371,10 @@ class _AccountAuthGateState extends ConsumerState<AccountAuthGate>
       throw StateError('${result['detail'] ?? 'تعذر تسجيل الدخول'}');
     }
     final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('staff_token');
+    await preferences.remove('guest_chat_used');
     await preferences.setString('customer_token', token);
+    ref.read(staffTokenProvider.notifier).state = null;
     ref.read(customerTokenProvider.notifier).state = token;
     ref.read(navIndexProvider.notifier).state = 1;
   }
@@ -403,135 +418,229 @@ class _AccountAuthGateState extends ConsumerState<AccountAuthGate>
     }
   }
 
+  Future<void> _staffLogin() async {
+    final identifier = TextEditingController();
+    final password = TextEditingController();
+    String? dialogError;
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('دخول الموظف أو المدير'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: identifier,
+                  decoration:
+                      const InputDecoration(labelText: 'الإيميل أو الموبايل'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'الباسورد'),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    dialogError!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  final value = await ref.read(repoProvider).loginStaff(
+                        identifier: identifier.text.trim(),
+                        password: password.text,
+                      );
+                  if (value['access_token'] == null) {
+                    setDialogState(() {
+                      dialogError =
+                          '${value['detail'] ?? 'بيانات دخول الموظف غير صحيحة'}';
+                    });
+                    return;
+                  }
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext, value);
+                  }
+                } catch (error) {
+                  setDialogState(() => dialogError = error.toString());
+                }
+              },
+              child: const Text('دخول'),
+            ),
+          ],
+        ),
+      ),
+    );
+    identifier.dispose();
+    password.dispose();
+    if (result == null || !mounted) return;
+    final token = result['access_token'] as String?;
+    if (token == null) return;
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('customer_token');
+    await preferences.setString('staff_token', token);
+    ref.read(customerTokenProvider.notifier).state = null;
+    ref.read(staffTokenProvider.notifier).state = token;
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 470),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: colors.outline.withValues(alpha: .45)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/logo.png', width: 70, height: 70),
-            const SizedBox(height: 10),
-            Text(
-              'دليل',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+    return SingleChildScrollView(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 470),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: colors.outline.withValues(alpha: .45)),
             ),
-            const SizedBox(height: 16),
-            TabBar(
-              controller: _tabs,
-              tabs: const [
-                Tab(text: 'تسجيل الدخول'),
-                Tab(text: 'إنشاء حساب'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('assets/logo.png', width: 70, height: 70),
+                const SizedBox(height: 10),
+                Text(
+                  'دليل',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                TabBar(
+                  controller: _tabs,
+                  tabs: const [
+                    Tab(text: 'تسجيل الدخول'),
+                    Tab(text: 'إنشاء حساب'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SectionCard(
+                      title: 'تعذر المتابعة',
+                      child: Text(_error!),
+                    ),
+                  ),
+                SizedBox(
+                  height: 340,
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [
+                      ListView(
+                        children: [
+                          TextField(
+                            controller: _loginIdentifier,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'الإيميل أو الموبايل',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _loginPassword,
+                            obscureText: true,
+                            decoration:
+                                const InputDecoration(labelText: 'الباسورد'),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _busy ? null : _login,
+                            child: _busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('تسجيل الدخول'),
+                          ),
+                        ],
+                      ),
+                      ListView(
+                        children: [
+                          TextField(
+                            controller: _fullName,
+                            decoration: const InputDecoration(
+                                labelText: 'الاسم الكامل'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration:
+                                const InputDecoration(labelText: 'الإيميل'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _phone,
+                            keyboardType: TextInputType.phone,
+                            decoration:
+                                const InputDecoration(labelText: 'الموبايل'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _registerPassword,
+                            obscureText: true,
+                            decoration:
+                                const InputDecoration(labelText: 'الباسورد'),
+                          ),
+                          Material(
+                            color: colors.surface,
+                            child: CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                  'أوافق على استلام العروض على الإيميل'),
+                              value: _marketing,
+                              onChanged: (value) {
+                                setState(() => _marketing = value ?? false);
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: _busy ? null : _register,
+                            child: _busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('إنشاء حساب'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: _staffLogin,
+                  child: const Text('دخول الموظف أو المدير'),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SectionCard(
-                  title: 'تعذر المتابعة',
-                  child: Text(_error!),
-                ),
-              ),
-            SizedBox(
-              height: 340,
-              child: TabBarView(
-                controller: _tabs,
-                children: [
-                  ListView(
-                    children: [
-                      TextField(
-                        controller: _loginIdentifier,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'الإيميل أو الموبايل',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _loginPassword,
-                        obscureText: true,
-                        decoration:
-                            const InputDecoration(labelText: 'الباسورد'),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _busy ? null : _login,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('تسجيل الدخول'),
-                      ),
-                    ],
-                  ),
-                  ListView(
-                    children: [
-                      TextField(
-                        controller: _fullName,
-                        decoration:
-                            const InputDecoration(labelText: 'الاسم الكامل'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(labelText: 'الإيميل'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _phone,
-                        keyboardType: TextInputType.phone,
-                        decoration:
-                            const InputDecoration(labelText: 'الموبايل'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _registerPassword,
-                        obscureText: true,
-                        decoration:
-                            const InputDecoration(labelText: 'الباسورد'),
-                      ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title:
-                            const Text('أوافق على استلام العروض على الإيميل'),
-                        value: _marketing,
-                        onChanged: (value) {
-                          setState(() => _marketing = value ?? false);
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: _busy ? null : _register,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('إنشاء حساب'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -807,6 +916,95 @@ class _CustomerAuthState extends ConsumerState<_CustomerAuth>
       ),
     );
   }
+}
+
+class _StaffPasswordChange extends ConsumerStatefulWidget {
+  const _StaffPasswordChange({required this.onChanged});
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_StaffPasswordChange> createState() =>
+      _StaffPasswordChangeState();
+}
+
+class _StaffPasswordChangeState extends ConsumerState<_StaffPasswordChange> {
+  final _current = TextEditingController();
+  final _new = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _new.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_new.text.length < 8) {
+      snack(context, 'الباسورد يجب ألا يقل عن 8 أحرف', error: true);
+      return;
+    }
+    if (_new.text != _confirm.text) {
+      snack(context, 'الباسوردان غير متطابقين', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(repoProvider).changeStaffPassword(
+            currentPassword: _current.text,
+            newPassword: _new.text,
+          );
+      if (!mounted) return;
+      _current.clear();
+      _new.clear();
+      _confirm.clear();
+      snack(context, 'تم تغيير الباسورد');
+      widget.onChanged();
+    } catch (error) {
+      if (mounted) snack(context, error.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        title: 'غيّر الباسورد المؤقت للمتابعة',
+        child: Column(
+          children: [
+            TextField(
+              controller: _current,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'الباسورد الحالي'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _new,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'الباسورد الجديد'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _confirm,
+              obscureText: true,
+              decoration:
+                  const InputDecoration(labelText: 'تأكيد الباسورد الجديد'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('حفظ ومتابعة'),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ViewingsTab extends StatelessWidget {

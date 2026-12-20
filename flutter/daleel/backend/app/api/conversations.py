@@ -3,9 +3,14 @@ from sqlalchemy.orm import Session
 
 from .. import schemas as s
 from ..services import conversation as svc
+from .auth import active_staff
 from .deps import get_db
 
-router = APIRouter(prefix="/api/conversations", tags=["Sandbox conversation"])
+router = APIRouter(
+    prefix="/api/conversations",
+    tags=["Sandbox conversation"],
+    dependencies=[Depends(active_staff)],
+)
 
 
 @router.get("", response_model=list[s.ConversationOut])

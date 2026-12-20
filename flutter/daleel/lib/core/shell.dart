@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/chat/rag_chat_screen.dart';
 import '../features/bookings/bookings_screen.dart';
@@ -52,20 +53,72 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final index = ref.watch(navIndexProvider);
+    final staffToken = ref.watch(staffTokenProvider);
+    final customerToken = ref.watch(customerTokenProvider);
+    final customerProfile = staffToken == null && customerToken != null
+        ? ref.watch(customerProfileProvider(customerToken))
+        : null;
+    if (customerProfile?.isLoading == true) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (customerProfile?.hasError == true) {
+      return _accessCheckError(
+        message: 'تعذر التحقق من جلسة العميل.',
+        onRetry: () => ref.invalidate(customerProfileProvider(customerToken!)),
+        onSignOut: _clearCustomerSession,
+      );
+    }
+    final staffProfile =
+        staffToken == null ? null : ref.watch(staffProfileProvider(staffToken));
+    if (staffProfile?.isLoading == true) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (staffProfile?.hasError == true) {
+      return _accessCheckError(
+        message: 'تعذر التحقق من صلاحيات حساب الفريق.',
+        onRetry: () => ref.invalidate(staffProfileProvider(staffToken!)),
+        onSignOut: _clearStaffSession,
+      );
+    }
+    final staff = staffProfile?.asData?.value;
+    final isStaff = staff != null;
+    final admin = staff?['role'] == 'admin';
+    final mustChangePassword = staff?['must_change_password'] == true;
+    final allowedIndices = isStaff
+        ? mustChangePassword
+            ? const [9]
+            : [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                9,
+                if (admin) 8,
+                if (admin) 10,
+              ]
+        : const [0, 1, 3, 9];
+    final requestedIndex = ref.watch(navIndexProvider);
+    final index = allowedIndices.contains(requestedIndex)
+        ? requestedIndex
+        : allowedIndices.first;
     final size = MediaQuery.of(context).size;
     final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     final wide = size.width >= 800 && size.height >= 720;
     final body = Padding(
         padding: const EdgeInsets.all(16), child: _dests[index].builder());
-    void select(int i) => ref.read(navIndexProvider.notifier).state = i;
-    const mobileDestinations = [1, 3, 2, 0];
-    const mobileLabels = [
-      'nav_home',
-      'nav_browse',
-      'nav_leads_short',
-      'nav_chat_short',
-    ];
+    void select(int i) {
+      if (allowedIndices.contains(i)) {
+        ref.read(navIndexProvider.notifier).state = i;
+      }
+    }
+
+    final desktopDestinations =
+        const [1, 3, 2, 4, 6, 7, 0].where(allowedIndices.contains).toList();
+    final mobileDestinations =
+        const [1, 3, 2, 4, 0].where(allowedIndices.contains).take(4).toList();
     final mobileSelected = mobileDestinations.indexOf(index);
 
     if (wide) {
@@ -101,7 +154,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(children: [
-                          for (final i in const [1, 3, 2, 0, 4, 6, 7])
+                          for (final i in desktopDestinations)
                             Padding(
                               padding: const EdgeInsetsDirectional.only(end: 4),
                               child: InkWell(
@@ -117,19 +170,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
-                                    i == 0
-                                        ? 'اسأل دليل'
-                                        : i == 1
-                                            ? 'الرئيسية'
-                                            : i == 2
-                                                ? 'العملاء'
-                                                : i == 3
-                                                    ? 'الوحدات'
-                                                    : i == 6
-                                                        ? 'المعاينات'
-                                                        : i == 4
-                                                            ? 'المحادثات'
-                                                            : 'الدعم الفني',
+                                    context.tr(_dests[i].key),
                                     style: TextStyle(
                                       color: i == index
                                           ? Theme.of(context)
@@ -150,14 +191,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    TextButton(
-                      onPressed: () => select(9),
-                      child: const Text('حسابي'),
-                    ),
-                    TextButton(
-                      onPressed: () => select(10),
-                      child: const Text('الإعدادات'),
-                    ),
+                    if (allowedIndices.contains(9))
+                      TextButton(
+                        onPressed: () => select(9),
+                        child: const Text('حسابي'),
+                      ),
+                    if (allowedIndices.contains(10))
+                      TextButton(
+                        onPressed: () => select(10),
+                        child: const Text('الإعدادات'),
+                      ),
                   ]),
                 ),
                 Expanded(
@@ -192,11 +235,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: Row(children: [
                 const Icon(Icons.home_work_outlined, size: 30),
                 const SizedBox(width: 12),
-                Text('دليل',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text('دليل', style: Theme.of(context).textTheme.titleLarge),
               ]),
             ),
-            for (var i = 0; i < _dests.length; i++)
+            for (final i in allowedIndices)
               ListTile(
                 leading: Icon(_dests[i].icon),
                 title: Text(context.tr(_dests[i].key)),
@@ -213,19 +255,21 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: SafeArea(child: body),
       bottomNavigationBar: size.height >= 600 && !keyboardVisible
           ? NavigationBar(
-              selectedIndex: mobileSelected < 0 ? 4 : mobileSelected,
+              selectedIndex: mobileSelected < 0
+                  ? mobileDestinations.length
+                  : mobileSelected,
               onDestinationSelected: (selected) {
-                if (selected == 4) {
+                if (selected == mobileDestinations.length) {
                   _scaffoldKey.currentState?.openDrawer();
                 } else {
                   select(mobileDestinations[selected]);
                 }
               },
               destinations: [
-                for (var i = 0; i < mobileDestinations.length; i++)
+                for (final i in mobileDestinations)
                   NavigationDestination(
-                    icon: Icon(_dests[mobileDestinations[i]].icon),
-                    label: context.tr(mobileLabels[i]),
+                    icon: Icon(_dests[i].icon),
+                    label: context.tr(_dests[i].key),
                   ),
                 NavigationDestination(
                   icon: const Icon(Icons.grid_view_rounded),
@@ -234,6 +278,51 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             )
           : null,
+    );
+  }
+
+  Future<void> _clearStaffSession() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('staff_token');
+    ref.read(staffTokenProvider.notifier).state = null;
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  Future<void> _clearCustomerSession() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('customer_token');
+    ref.read(customerTokenProvider.notifier).state = null;
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  Widget _accessCheckError({
+    required String message,
+    required VoidCallback onRetry,
+    required VoidCallback onSignOut,
+  }) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(message),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: onRetry,
+                  child: const Text('إعادة المحاولة'),
+                ),
+                TextButton(
+                  onPressed: onSignOut,
+                  child: const Text('تسجيل الخروج'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

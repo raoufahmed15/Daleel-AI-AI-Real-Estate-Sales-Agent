@@ -3,9 +3,14 @@ from sqlalchemy.orm import Session
 
 from .. import schemas as s
 from ..services import guardrails as svc
+from .auth import admin_staff
 from .deps import get_db
 
-router = APIRouter(prefix="/api/guardrails", tags=["Guardrails"])
+router = APIRouter(
+    prefix="/api/guardrails",
+    tags=["Guardrails"],
+    dependencies=[Depends(admin_staff)],
+)
 
 
 @router.get("/discount-bands", response_model=list[s.DiscountBandOut])

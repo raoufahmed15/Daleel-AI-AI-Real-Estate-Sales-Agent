@@ -5,9 +5,14 @@ from sqlalchemy.orm import Session
 
 from .. import schemas as s
 from ..services import bookings as svc
+from .auth import active_staff
 from .deps import get_db
 
-router = APIRouter(prefix="/api/bookings", tags=["Simulated Bookings"])
+router = APIRouter(
+    prefix="/api/bookings",
+    tags=["Simulated Bookings"],
+    dependencies=[Depends(active_staff)],
+)
 
 
 @router.get("/slots", response_model=list[s.Slot])

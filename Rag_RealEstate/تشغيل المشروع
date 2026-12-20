@@ -1,24 +1,23 @@
+1. تشغيل Ollama (النموذج المحلي)
 ollama serve
 ollama list
 ollama run qwen3:8b
 
+--------------
+2. تشغيل CRM Backadnd (البورت 8000)
+cd flutter\daleel\backend
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+----------------------
+3. تشغيل RAG Assistant API (البورت 8100)
+cd Rag_RealEstate
 .\.venv\Scripts\Activate.ps1
 $env:LLM_MODEL = "qwen3:8b"
 python -m uvicorn rag_api:app --reload --host 0.0.0.0 --port 8100
-
-
-2) تشغيل Backend الخاص بـCRM
-cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\flutter\daleel\backend
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-3) تشغيل خدمة RAG
-cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\Rag_RealEstate
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn rag_api:app --reload --host 0.0.0.0 --port 8100
-
-
-
-cd D:\GIT_HUB\Daleel-AI-AI-Real-Estate-Sales-Agent\flutter\daleel
+--------------------------
+4. تشغيل تطبيق Flutter (الفرونت إند)
+cd flutter\daleel
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome          # للمتصفح
+# أو للأندرويد محاكي:
+flutter run -d emulator-5554

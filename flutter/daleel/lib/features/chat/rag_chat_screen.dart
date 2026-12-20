@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n.dart';
 import '../../core/models.dart';
@@ -48,6 +49,9 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
   bool _recording = false;
   bool _transcribing = false;
   bool _extractingImage = false;
+  bool _guestMode = false;
+  bool _guestTurnUsed = false;
+  bool _guestStateReady = true;
 
   String get _greeting {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
@@ -61,6 +65,21 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
     super.initState();
     _sessionId = _newSessionId();
     _messages = const [];
+    _guestMode = ref.read(customerTokenProvider) == null &&
+        ref.read(staffTokenProvider) == null;
+    if (_guestMode) {
+      _guestStateReady = false;
+      unawaited(_restoreGuestTurn());
+    }
+  }
+
+  Future<void> _restoreGuestTurn() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _guestTurnUsed = preferences.getBool('guest_chat_used') ?? false;
+      _guestStateReady = true;
+    });
   }
 
   String _newSessionId() =>
@@ -314,13 +333,55 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
     });
   }
 
+  bool _isAvailableUnitsRequest(String text) {
+    final query = text
+        .toLowerCase()
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ة', 'ه');
+    final hasUnit = query.contains('وحد') ||
+        query.contains('عقار') ||
+        query.contains('unit') ||
+        query.contains('propert') ||
+        query.contains('apartment');
+    final asksForAvailable =
+        query.contains('متاح') || query.contains('available');
+    final asksForRecommendation = query.contains('افضل') ||
+        query.contains('احسن') ||
+        query.contains('best') ||
+        query.contains('recommend');
+    return hasUnit &&
+        (asksForAvailable || asksForRecommendation) &&
+        !RegExp(r'\b[A-Z]{1,3}-?\d{3}\b', caseSensitive: false).hasMatch(text);
+  }
+
+  String _availableUnitsReply(Map<String, dynamic> feed) {
+    final rows =
+        (feed['rows'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final saleRow = rows.firstWhere(
+      (row) => row['market'] == 'sale',
+      orElse: () => const {},
+    );
+    final cards =
+        (saleRow['cards'] as List? ?? const []).cast<Map<String, dynamic>>();
+    if (cards.isEmpty) return 'لا توجد وحدات للبيع متاحة حاليًا.';
+
+    return [
+      'الوحدات المتاحة للبيع حاليًا:',
+      for (final item in cards.take(3))
+        '- ${item['title'] ?? item['code']} (${item['code']}) — ${fmtMoney(context, item['price'] as num?)}',
+    ].join('\n');
+  }
+
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty ||
         _busy ||
         _recording ||
         _transcribing ||
-        _extractingImage) {
+        _extractingImage ||
+        (_guestMode && (!_guestStateReady || _guestTurnUsed))) {
       return;
     }
 
@@ -332,18 +393,30 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
     _scrollToBottom();
 
     try {
-      final answer = await ref.read(repoProvider).askRag(text, _sessionId);
+      late final _ChatEntry response;
+      if (_isAvailableUnitsRequest(text)) {
+        final feed = await ref.read(recommendationsHomeProvider.future);
+        response = _ChatEntry(
+          isUser: false,
+          text: _availableUnitsReply(feed),
+        );
+      } else {
+        final answer = await ref.read(repoProvider).askRag(text, _sessionId);
+        response = _ChatEntry(
+          isUser: false,
+          text: answer.reply,
+          sources: answer.sources,
+          handoffReason: answer.reason,
+        );
+      }
+      if (_guestMode) {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setBool('guest_chat_used', true);
+      }
       if (!mounted) return;
       setState(() {
-        _messages = [
-          ..._messages,
-          _ChatEntry(
-            isUser: false,
-            text: answer.reply,
-            sources: answer.sources,
-            handoffReason: answer.reason,
-          ),
-        ];
+        _messages = [..._messages, response];
+        if (_guestMode) _guestTurnUsed = true;
       });
       _scrollToBottom();
     } catch (error) {
@@ -356,9 +429,11 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
   @override
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final messages = _messages.isEmpty
+    final messages = _messages.isEmpty && !_guestTurnUsed
         ? [_ChatEntry(isUser: false, text: _greeting)]
         : _messages;
+    final showGuestLimitMessage =
+        _guestMode && _guestTurnUsed && messages.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,17 +441,18 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
         Row(
           children: [
             Expanded(child: PageHeader(context.tr('nav_chat'))),
-            IconButton(
-              tooltip: context.tr('new_chat'),
-              onPressed:
-                  _busy || _recording || _transcribing || _extractingImage
-                      ? null
-                      : _startNewChat,
-              icon: const Icon(Icons.add_comment_outlined),
-            ),
+            if (!_guestMode)
+              IconButton(
+                tooltip: context.tr('new_chat'),
+                onPressed:
+                    _busy || _recording || _transcribing || _extractingImage
+                        ? null
+                        : _startNewChat,
+                icon: const Icon(Icons.add_comment_outlined),
+              ),
           ],
         ),
-        if (_messages.isEmpty)
+        if (_messages.isEmpty && (!_guestMode || !_guestTurnUsed))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Wrap(
@@ -391,7 +467,7 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
                 ])
                   ActionChip(
                     label: Text(suggestion),
-                    onPressed: _busy
+                    onPressed: _busy || (_guestMode && !_guestStateReady)
                         ? null
                         : () {
                             _messageController.text = suggestion;
@@ -405,9 +481,23 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
           child: ListView.builder(
             controller: _scrollController,
             padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: messages.length + (_busy ? 1 : 0),
+            itemCount: messages.length +
+                (showGuestLimitMessage ? 1 : 0) +
+                (_busy ? 1 : 0),
             itemBuilder: (context, index) {
-              if (_busy && index == messages.length) {
+              if (showGuestLimitMessage && index == 0) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(
+                    child: Text(
+                      'استخدمت الرسالة المجانية. سجّل الدخول أو أنشئ حسابًا لمتابعة الشات.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+              final messageIndex = index - (showGuestLimitMessage ? 1 : 0);
+              if (_busy && messageIndex == messages.length) {
                 return Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Padding(
@@ -423,77 +513,96 @@ class _RagChatScreenState extends ConsumerState<RagChatScreen> {
                   ),
                 );
               }
-              return _MessageBubble(entry: messages[index]);
+              return _MessageBubble(entry: messages[messageIndex]);
             },
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _messageController,
-                enabled: !_busy &&
-                    !_recording &&
-                    !_transcribing &&
-                    !_extractingImage,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _sendMessage(),
-                decoration: InputDecoration(
-                  hintText:
-                      isArabic ? 'اكتب سؤالك هنا...' : 'Ask a question...',
-                  border: const OutlineInputBorder(),
+        if (_guestMode && _guestTurnUsed)
+          Center(
+            child: FilledButton(
+              onPressed: () => ref.read(navIndexProvider.notifier).state = 9,
+              child: const Text('سجّل الدخول أو أنشئ حسابًا لمتابعة المحادثة'),
+            ),
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _messageController,
+                  enabled: !_busy &&
+                      !_recording &&
+                      !_transcribing &&
+                      !_extractingImage &&
+                      (!_guestMode || _guestStateReady),
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendMessage(),
+                  decoration: InputDecoration(
+                    hintText:
+                        isArabic ? 'اكتب سؤالك هنا...' : 'Ask a question...',
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: context.tr('upload_image'),
-              onPressed:
-                  _busy || _recording || _transcribing || _extractingImage
+              if (!_guestMode) ...[
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: context.tr('upload_image'),
+                  onPressed:
+                      _busy || _recording || _transcribing || _extractingImage
+                          ? null
+                          : _pickImageAndExtractText,
+                  icon: _extractingImage
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.image_search_outlined),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: _recording
+                      ? context.tr('stop_recording')
+                      : context.tr('record_voice'),
+                  onPressed: _busy || _transcribing || _extractingImage
                       ? null
-                      : _pickImageAndExtractText,
-              icon: _extractingImage
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.image_search_outlined),
-            ),
-            const SizedBox(width: 4),
-            IconButton.filledTonal(
-              tooltip: _recording
-                  ? context.tr('stop_recording')
-                  : context.tr('record_voice'),
-              onPressed: _busy || _transcribing || _extractingImage
-                  ? null
-                  : _toggleRecording,
-              style: _recording
-                  ? IconButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
-                    )
-                  : null,
-              icon: _transcribing
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(_recording ? Icons.stop : Icons.mic_none),
-            ),
-            const SizedBox(width: 4),
-            IconButton.filled(
-              tooltip: context.tr('send_message'),
-              onPressed:
-                  _busy || _recording || _transcribing || _extractingImage
-                      ? null
-                      : _sendMessage,
-              icon: const Icon(Icons.send),
-            ),
-          ],
-        ),
+                      : _toggleRecording,
+                  style: _recording
+                      ? IconButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        )
+                      : null,
+                  icon: _transcribing
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(_recording ? Icons.stop : Icons.mic_none),
+                ),
+              ],
+              const SizedBox(width: 4),
+              IconButton.filled(
+                tooltip: context.tr('send_message'),
+                onPressed: _busy ||
+                        _recording ||
+                        _transcribing ||
+                        _extractingImage ||
+                        (_guestMode && (!_guestStateReady || _guestTurnUsed))
+                    ? null
+                    : _sendMessage,
+                icon: _busy
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+              ),
+            ],
+          ),
       ],
     );
   }

@@ -4,7 +4,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import text
 
 from .deps import get_db
@@ -85,6 +85,46 @@ def _customer_from_request(db, authorization: str | None):
     if row is None:
         return None
     return row._mapping["customer_id"]
+
+
+def current_customer(authorization: str | None = Header(default=None), db=Depends(get_db)):
+    _ensure_auth_tables(db)
+    customer_id = _customer_from_request(db, authorization)
+    active = db.execute(
+        text("SELECT 1 FROM customer WHERE id = :id AND deleted_at IS NULL"),
+        {"id": customer_id},
+    ).fetchone() if customer_id else None
+    if active is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return customer_id
+
+
+def current_staff(authorization: str | None = Header(default=None), db=Depends(get_db)):
+    token = _bearer(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    _ensure_auth_tables(db)
+    row = db.execute(text("""
+        SELECT s.id, s.role, s.must_change_password
+        FROM staff_session ss
+        JOIN staff s ON s.id = ss.staff_id
+        WHERE ss.token = :token AND ss.expires_at > datetime('now')
+    """), {"token": token}).fetchone()
+    if row is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return dict(row._mapping)
+
+
+def active_staff(staff=Depends(current_staff)):
+    if staff["must_change_password"]:
+        raise HTTPException(status_code=403, detail="غيّر الباسورد المؤقت الأول.")
+    return staff
+
+
+def admin_staff(staff=Depends(active_staff)):
+    if staff["role"] != "admin":
+        raise HTTPException(status_code=403, detail="الصفحة دي للأدمن بس.")
+    return staff
 
 
 @router.post("/auth/register")
@@ -228,10 +268,16 @@ def logout(authorization: str | None = Header(default=None), db=Depends(get_db))
 def auth_me(authorization: str | None = Header(default=None), db=Depends(get_db)):
     customer_id = _customer_from_request(db, authorization)
     if not customer_id:
-        return {"detail": "Unauthorized"}
-    row = db.execute(text("SELECT * FROM customer WHERE id = :id"), {"id": customer_id}).fetchone()
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    row = db.execute(
+        text("""
+            SELECT * FROM customer
+            WHERE id = :id AND deleted_at IS NULL
+        """),
+        {"id": customer_id},
+    ).fetchone()
     if row is None:
-        return {"detail": "Unauthorized"}
+        raise HTTPException(status_code=401, detail="Unauthorized")
     customer = row._mapping
     return {
         "id": customer["id"],
@@ -299,7 +345,7 @@ def staff_me(authorization: str | None = Header(default=None), db=Depends(get_db
         WHERE ss.token = :token AND ss.expires_at > datetime('now')
     """), {"token": token}).fetchone()
     if row is None:
-        return {"detail": "Unauthorized"}
+        raise HTTPException(status_code=401, detail="Unauthorized")
     staff = row._mapping
     return {
         "id": staff["id"],
@@ -307,3 +353,54 @@ def staff_me(authorization: str | None = Header(default=None), db=Depends(get_db
         "role": staff["role"],
         "must_change_password": bool(staff["must_change_password"]),
     }
+
+
+@router.post("/staff/auth/password")
+def staff_change_password(
+    body: dict,
+    staff=Depends(current_staff),
+    db=Depends(get_db),
+):
+    current_password = str(body.get("current_password", ""))
+    new_password = str(body.get("new_password", ""))
+    if len(new_password) < 8:
+        raise HTTPException(
+            status_code=422,
+            detail="الباسورد يجب ألا يقل عن 8 أحرف",
+        )
+    row = db.execute(
+        text("SELECT password_hash FROM staff WHERE id = :id"),
+        {"id": staff["id"]},
+    ).fetchone()
+    encoded = row._mapping["password_hash"] if row else ""
+    if not (
+        _pbkdf2_verify(current_password, encoded or "")
+        or _argon2_verify(current_password, encoded or "")
+    ):
+        raise HTTPException(status_code=400, detail="الباسورد الحالي غير صحيح")
+    db.execute(
+        text("""
+            UPDATE staff
+            SET password_hash = :password_hash, must_change_password = 0
+            WHERE id = :id
+        """),
+        {"password_hash": _pbkdf2(new_password), "id": staff["id"]},
+    )
+    db.commit()
+    return {"password_changed": True}
+
+
+@router.post("/staff/auth/logout")
+def staff_logout(
+    authorization: str | None = Header(default=None),
+    db=Depends(get_db),
+):
+    token = _bearer(authorization)
+    if token:
+        _ensure_auth_tables(db)
+        db.execute(
+            text("DELETE FROM staff_session WHERE token = :token"),
+            {"token": token},
+        )
+        db.commit()
+    return {"logged_out": True}

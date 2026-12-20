@@ -4,9 +4,14 @@ from sqlalchemy.orm import Session
 from .. import schemas as s
 from ..services import properties as svc
 from ..services.common import get_property
+from .auth import active_staff
 from .deps import get_db
 
-router = APIRouter(prefix="/api/properties", tags=["Properties"])
+router = APIRouter(
+    prefix="/api/properties",
+    tags=["Properties"],
+    dependencies=[Depends(active_staff)],
+)
 
 
 @router.get("", response_model=s.Page)

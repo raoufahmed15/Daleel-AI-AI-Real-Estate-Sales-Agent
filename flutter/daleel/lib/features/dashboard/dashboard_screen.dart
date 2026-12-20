@@ -55,13 +55,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isStaff = ref.watch(staffTokenProvider) != null;
     return RefreshIndicator(
       onRefresh: () async {
-        await Future.wait([
-          ref.refresh(propertiesProvider.future),
+        final refreshes = <Future<dynamic>>[
           ref.refresh(recommendationsHomeProvider.future),
-          ref.refresh(dashboardProvider.future),
-        ]);
+        ];
+        if (isStaff) refreshes.add(ref.refresh(dashboardProvider.future));
+        await Future.wait(refreshes);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -106,11 +107,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           const SizedBox(height: 28),
           const _HowDaleelHelps(),
-          const SizedBox(height: 28),
-          _DashboardMetrics(
-            value: ref.watch(dashboardProvider),
-            onRetry: () => ref.invalidate(dashboardProvider),
-          ),
+          if (isStaff) ...[
+            const SizedBox(height: 28),
+            _DashboardMetrics(
+              value: ref.watch(dashboardProvider),
+              onRetry: () => ref.invalidate(dashboardProvider),
+            ),
+          ],
           const SizedBox(height: 24),
         ],
       ),
